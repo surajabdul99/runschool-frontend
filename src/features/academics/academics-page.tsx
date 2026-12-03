@@ -1,0 +1,391 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ellipsis } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { Link, Navigate, useNavigate } from 'react-router'
+import { z } from 'zod'
+
+import { AppDialog } from '@/components/app-dialog'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Field } from '@/components/field'
+import { PageHeader } from '@/components/page-header'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import {
+  addStandardClasses,
+  createClass,
+  deleteClass,
+  fetchAcademics,
+  getErrorMessage,
+  moveClass,
+  updateClass,
+  type AcademicClass,
+  type AcademicSetup,
+  type AcademicYear,
+} from '@/lib/api'
+import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
+import { useAuthStore } from '@/stores/auth-store'
+
+import { SubjectsCard } from '@/features/marks/subjects-card'
+
+import { formatRange } from './dates'
+import { YearDialog } from './year-dialog'
+
+const classSchema = z.object({
+  name: z.string().trim().min(1, 'Enter a class name').max(40, 'Use 40 characters or fewer'),
+})
+
+type ClassValues = z.infer<typeof classSchema>
+
+function useRefreshAcademics() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: ['school', 'academics'] })
+}
+
+export function AcademicsPage() {
+  const user = useAuthStore((state) => state.user)
+  const token = useAuthStore((state) => state.token)
+  const navigate = useNavigate()
+  const schoolSlug = resolveSchoolSlug()
+  const [creatingYear, setCreatingYear] = useState(false)
+  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const academicsQuery = useQuery({
+    queryKey: ['school', 'academics', schoolSlug],
+    queryFn: fetchAcademics,
+    enabled: Boolean(token && schoolSlug && canManage),
+  })
+
+  if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />
+
+  const setup = academicsQuery.data
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <PageHeader
+        title="Academics"
+        action={
+          <Button type="button" onClick={() => setCreatingYear(true)}>
+            New academic year
+          </Button>
+        }
+      />
+      {academicsQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
+      {academicsQuery.isError ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Academics are unavailable</CardTitle>
+            <CardDescription>{getErrorMessage(academicsQuery.error)}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" variant="outline" onClick={() => academicsQuery.refetch()}>
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+      {setup ? (
+        <>
+          <YearsSection years={setup.years} />
+          <SubjectsCard />
+          <ClassesSection setup={setup} />
+          <YearDialog
+            year={null}
+            years={setup.years}
+            open={creatingYear}
+            onOpenChange={setCreatingYear}
+            onCreated={(year) => navigate(schoolPath(`/academics/years/${year.id}`))}
+          />
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function YearsSection({ years }: { years: AcademicYear[] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Academic years</CardTitle>
+        <CardDescription>Open a year to set its three terms.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {years.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No academic year yet.</p>
+        ) : (
+          <Table className="[&_td:not(:first-child)]:w-px">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Dates</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {years.map((year) => (
+                <TableRow key={year.id}>
+                  <TableCell>
+                    <Link
+                      to={schoolPath(`/academics/years/${year.id}`)}
+                      className="font-medium hover:underline"
+                    >
+                      {year.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {formatRange(year.starts_on, year.ends_on)}
+                  </TableCell>
+                  <TableCell>
+                    {year.is_current ? <Badge variant="secondary">Current</Badge> : null}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function ClassesSection({ setup }: { setup: AcademicSetup }) {
+  const refresh = useRefreshAcademics()
+  const [creating, setCreating] = useState(false)
+  const [addingStandard, setAddingStandard] = useState(false)
+  const missing = missingClasses(setup)
+  const standardMutation = useMutation({
+    mutationFn: addStandardClasses,
+    onSuccess: async () => {
+      setAddingStandard(false)
+      await refresh()
+    },
+  })
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Classes</CardTitle>
+        <CardDescription>The forms pupils will be placed in.</CardDescription>
+        <CardAction className="flex flex-wrap justify-end gap-2">
+          {missing.length > 0 ? (
+            <Button type="button" variant="outline" onClick={() => setAddingStandard(true)}>
+              Add standard classes
+            </Button>
+          ) : null}
+          <Button type="button" onClick={() => setCreating(true)}>
+            New class
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="px-0">
+        <Table className="[&_td:not(:first-child)]:w-px [&_th:not(:first-child)]:w-px">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {setup.classes.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={2} className="text-muted-foreground">
+                  No classes yet. Add the standard classes, or create one.
+                </TableCell>
+              </TableRow>
+            ) : (
+              setup.classes.map((schoolClass, index) => (
+                <TableRow key={schoolClass.id}>
+                  <TableCell>
+                    <Link
+                      to={schoolPath(`/academics/classes/${schoolClass.id}`)}
+                      className="font-medium hover:underline"
+                    >
+                      {schoolClass.name}
+                    </Link>
+                    {schoolClass.sections.length > 0 ? (
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {schoolClass.sections.map((section) => section.label).join(', ')}
+                      </p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <ClassActions
+                      schoolClass={schoolClass}
+                      isFirst={index === 0}
+                      isLast={index === setup.classes.length - 1}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </CardContent>
+      <ClassDialog open={creating} schoolClass={null} onOpenChange={setCreating} />
+      <ConfirmDialog
+        open={addingStandard}
+        title="Add standard classes?"
+        description={`This adds ${nameList(missing)}. Classes you already have stay as they are.`}
+        confirmLabel="Add classes"
+        pending={standardMutation.isPending}
+        error={standardMutation.isError ? getErrorMessage(standardMutation.error) : undefined}
+        onConfirm={() => standardMutation.mutate()}
+        onOpenChange={setAddingStandard}
+      />
+    </Card>
+  )
+}
+
+function ClassDialog({
+  schoolClass,
+  open,
+  onOpenChange,
+}: {
+  schoolClass: AcademicClass | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const refresh = useRefreshAcademics()
+  const fieldId = schoolClass ? `class-${schoolClass.id}-name` : 'create-class-name'
+  const form = useForm<ClassValues>({
+    resolver: zodResolver(classSchema),
+    defaultValues: { name: schoolClass?.name ?? '' },
+  })
+  const mutation = useMutation({
+    mutationFn: (values: ClassValues) => {
+      const name = values.name.trim()
+      if (schoolClass) return updateClass(schoolClass.id, name)
+      return createClass(name)
+    },
+    onSuccess: async () => {
+      form.reset({ name: '' })
+      onOpenChange(false)
+      await refresh()
+    },
+  })
+  const wasOpen = useRef(false)
+
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      form.reset({ name: schoolClass?.name ?? '' })
+      mutation.reset()
+    }
+    wasOpen.current = open
+  }, [open, schoolClass, form, mutation])
+
+  return (
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={schoolClass ? 'Edit class' : 'New class'}
+      description="Use the name teachers and families already use."
+      error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
+      pending={mutation.isPending}
+      actionLabel={schoolClass ? 'Save class' : 'Create class'}
+      formId={schoolClass ? `edit-class-${schoolClass.id}` : 'create-class-form'}
+      size="sm"
+    >
+      <form
+        id={schoolClass ? `edit-class-${schoolClass.id}` : 'create-class-form'}
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+      >
+        <Field label="Name" htmlFor={fieldId} error={form.formState.errors.name?.message}>
+          <Input id={fieldId} autoComplete="off" {...form.register('name')} />
+        </Field>
+      </form>
+    </AppDialog>
+  )
+}
+
+function ClassActions({
+  schoolClass,
+  isFirst,
+  isLast,
+}: {
+  schoolClass: AcademicClass
+  isFirst: boolean
+  isLast: boolean
+}) {
+  const refresh = useRefreshAcademics()
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const moveMutation = useMutation({
+    mutationFn: (direction: 'up' | 'down') => moveClass(schoolClass.id, direction),
+    onSuccess: refresh,
+  })
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteClass(schoolClass.id),
+    onSuccess: async () => {
+      setDeleting(false)
+      await refresh()
+    },
+  })
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Actions for ${schoolClass.name}`}>
+            <Ellipsis />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setEditing(true)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem disabled={isFirst} onSelect={() => moveMutation.mutate('up')}>
+            Move up
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={isLast} onSelect={() => moveMutation.mutate('down')}>
+            Move down
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ClassDialog schoolClass={schoolClass} open={editing} onOpenChange={setEditing} />
+      <ConfirmDialog
+        open={deleting}
+        title={`Delete ${schoolClass.name}?`}
+        description="This removes the class and its sections. Pupils are not enrolled yet, so nothing else changes."
+        confirmLabel="Delete"
+        destructive
+        pending={deleteMutation.isPending}
+        error={deleteMutation.isError ? getErrorMessage(deleteMutation.error) : undefined}
+        onConfirm={() => deleteMutation.mutate()}
+        onOpenChange={setDeleting}
+      />
+    </>
+  )
+}
+
+
+function missingClasses(setup: AcademicSetup) {
+  const have = new Set(setup.classes.map((item) => item.name.toLowerCase()))
+  return setup.suggested_classes.filter((name) => !have.has(name.toLowerCase()))
+}
+
+function nameList(names: string[]) {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')}, and ${names[names.length - 1]}`
+}

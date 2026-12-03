@@ -1,0 +1,453 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ellipsis } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useForm, type UseFormReturn } from 'react-hook-form'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { z } from 'zod'
+
+import { AppDialog } from '@/components/app-dialog'
+import { ConfirmDialog } from '@/components/confirm-dialog'
+import { Field } from '@/components/field'
+import { PageControls } from '@/components/page-controls'
+import { PageHeader } from '@/components/page-header'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { formatWhen } from '@/features/platform/format'
+import {
+  createStaff,
+  deleteStaff,
+  fetchStaff,
+  getErrorMessage,
+  setStaffActive,
+  STAFF_PAGE_SIZE,
+  updateStaff,
+  type StaffRole,
+} from '@/lib/api'
+import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
+import { useAuthStore } from '@/stores/auth-store'
+import { ROLE_LABELS, type User } from '@/types/auth'
+
+const staffRoles = ['HEADMASTER', 'ACCOUNTANT', 'TEACHER'] as const satisfies readonly StaffRole[]
+
+const phoneNumber = z
+  .string()
+  .trim()
+  .refine(
+    (value) => value === '' || /^\+?[0-9]{9,15}$/.test(value.replace(/[\s\-()]/g, '')),
+    'Enter a phone number with 9 to 15 digits',
+  )
+
+const staffFields = {
+  fullName: z.string().trim().min(1, 'Enter a name'),
+  email: z.email('Enter a valid email'),
+  phoneNumber,
+  role: z.enum(staffRoles, { error: 'Choose a role' }),
+}
+
+const createStaffSchema = z.object({
+  ...staffFields,
+  password: z.string().min(8, 'Use at least 8 characters'),
+})
+
+const editStaffSchema = z.object({
+  ...staffFields,
+  password: z.string().refine((value) => value === '' || value.length >= 8, 'Use at least 8 characters'),
+})
+
+type CreateStaffValues = z.infer<typeof createStaffSchema>
+type EditStaffValues = z.infer<typeof editStaffSchema>
+type StaffFormValues = CreateStaffValues | EditStaffValues
+
+function compactPhone(value: string) {
+  return value.replace(/[\s\-()]/g, '') || null
+}
+
+function staffFormValues(member?: User): EditStaffValues {
+  return {
+    fullName: member?.full_name ?? '',
+    email: member?.email ?? '',
+    phoneNumber: member?.phone_number ?? '',
+    role: member && staffRoles.includes(member.role as StaffRole) ? (member.role as StaffRole) : 'TEACHER',
+    password: '',
+  }
+}
+
+export function StaffPage() {
+  const user = useAuthStore((state) => state.user)
+  const token = useAuthStore((state) => state.token)
+  const schoolSlug = resolveSchoolSlug()
+  const [params, setParams] = useSearchParams()
+  const [creating, setCreating] = useState(false)
+  const page = Math.max(1, Number(params.get('page')) || 1)
+  const staffQuery = useQuery({
+    queryKey: ['school', 'staff', schoolSlug, page],
+    queryFn: () => fetchStaff(page),
+    enabled: Boolean(token && schoolSlug && user?.role === 'PROPRIETOR'),
+  })
+
+  if (user?.role !== 'PROPRIETOR') return <Navigate to={schoolPath('/dashboard')} replace />
+
+  function setPage(next: number) {
+    const updated = new URLSearchParams(params)
+    updated.set('page', String(next))
+    setParams(updated)
+  }
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <PageHeader
+        title="Staff"
+        action={
+          <Button type="button" onClick={() => setCreating(true)}>
+            New staff
+          </Button>
+        }
+      />
+      <CreateStaffDialog open={creating} onOpenChange={setCreating} />
+      {staffQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
+      {staffQuery.isError ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Staff are unavailable</CardTitle>
+            <CardDescription>{getErrorMessage(staffQuery.error)}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" variant="outline" onClick={() => staffQuery.refetch()}>
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+      {staffQuery.data ? (
+        <Card>
+          <CardContent className="px-0">
+            <Table className="[&_td:not(:first-child)]:w-px [&_th:not(:first-child)]:w-px">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Phone</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead className="w-12">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {staffQuery.data.items.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-muted-foreground">
+                      No staff yet. Add a headmaster, accountant, or teacher.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  staffQuery.data.items.map((member) => (
+                    <TableRow key={member.id}>
+                      <TableCell className="font-medium">{member.full_name}</TableCell>
+                      <TableCell>{ROLE_LABELS[member.role]}</TableCell>
+                      <TableCell>{member.email}</TableCell>
+                      <TableCell>{member.phone_number ?? '—'}</TableCell>
+                      <TableCell>
+                        <Badge variant={member.is_active ? 'secondary' : 'outline'}>
+                          {member.is_active ? 'Active' : 'Inactive'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{formatWhen(member.created_at)}</TableCell>
+                      <TableCell>
+                        <StaffActions
+                          member={member}
+                          onDeleted={() => {
+                            const remaining = staffQuery.data.total - 1
+                            const lastPage = Math.max(1, Math.ceil(remaining / STAFF_PAGE_SIZE))
+                            if (page > lastPage) setPage(lastPage)
+                          }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : null}
+      {staffQuery.data && staffQuery.data.total > STAFF_PAGE_SIZE ? (
+        <PageControls
+          page={staffQuery.data.page}
+          pageSize={staffQuery.data.page_size}
+          total={staffQuery.data.total}
+          onPage={setPage}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function CreateStaffDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const queryClient = useQueryClient()
+  const form = useForm<CreateStaffValues>({
+    resolver: zodResolver(createStaffSchema),
+    defaultValues: { fullName: '', email: '', phoneNumber: '', role: 'TEACHER', password: '' },
+  })
+  const mutation = useMutation({
+    mutationFn: createStaff,
+    onSuccess: async () => {
+      form.reset()
+      onOpenChange(false)
+      await queryClient.invalidateQueries({ queryKey: ['school', 'staff'] })
+    },
+  })
+
+  return (
+    <AppDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          form.reset()
+          mutation.reset()
+        }
+        onOpenChange(next)
+      }}
+      title="New staff"
+      description="They sign in on this school's address with the password you set."
+      error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
+      pending={mutation.isPending}
+      actionLabel="Create staff"
+      formId="create-staff-form"
+    >
+      <form
+        id="create-staff-form"
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit((values) => {
+          mutation.mutate({
+            full_name: values.fullName.trim(),
+            email: values.email.trim().toLowerCase(),
+            phone_number: compactPhone(values.phoneNumber),
+            role: values.role,
+            password: values.password,
+          })
+        })}
+      >
+        <StaffFields form={form} idPrefix="create-staff" passwordLabel="Password" />
+      </form>
+    </AppDialog>
+  )
+}
+
+function EditStaffDialog({
+  member,
+  open,
+  onOpenChange,
+}: {
+  member: User
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const queryClient = useQueryClient()
+  const form = useForm<EditStaffValues>({
+    resolver: zodResolver(editStaffSchema),
+    defaultValues: staffFormValues(member),
+  })
+  const mutation = useMutation({
+    mutationFn: (values: EditStaffValues) => {
+      const password = values.password.trim()
+      return updateStaff(member.id, {
+        full_name: values.fullName.trim(),
+        email: values.email.trim().toLowerCase(),
+        phone_number: compactPhone(values.phoneNumber),
+        role: values.role,
+        ...(password ? { password } : {}),
+      })
+    },
+    onSuccess: async () => {
+      onOpenChange(false)
+      await queryClient.invalidateQueries({ queryKey: ['school', 'staff'] })
+    },
+  })
+  const wasOpen = useRef(false)
+
+  useEffect(() => {
+    if (open && !wasOpen.current) {
+      form.reset(staffFormValues(member))
+      mutation.reset()
+    }
+    wasOpen.current = open
+  }, [open, member, form, mutation])
+
+  return (
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Edit ${member.full_name}`}
+      description="Leave the password blank to keep the current one."
+      error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
+      pending={mutation.isPending}
+      actionLabel="Save changes"
+      formId={`edit-staff-${member.id}`}
+    >
+      <form
+        id={`edit-staff-${member.id}`}
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+      >
+        <StaffFields form={form} idPrefix={`edit-staff-${member.id}`} passwordLabel="New password" />
+      </form>
+    </AppDialog>
+  )
+}
+
+function StaffFields({
+  form,
+  idPrefix,
+  passwordLabel,
+}: {
+  form: UseFormReturn<StaffFormValues>
+  idPrefix: string
+  passwordLabel: string
+}) {
+  return (
+    <>
+      <Field label="Name" htmlFor={`${idPrefix}-name`} error={form.formState.errors.fullName?.message}>
+        <Input id={`${idPrefix}-name`} autoComplete="off" {...form.register('fullName')} />
+      </Field>
+      <Field label="Email" htmlFor={`${idPrefix}-email`} error={form.formState.errors.email?.message}>
+        <Input id={`${idPrefix}-email`} type="email" autoComplete="off" {...form.register('email')} />
+      </Field>
+      <Field label="Phone" htmlFor={`${idPrefix}-phone`} error={form.formState.errors.phoneNumber?.message}>
+        <Input id={`${idPrefix}-phone`} type="tel" autoComplete="off" {...form.register('phoneNumber')} />
+      </Field>
+      <Field label="Role" htmlFor={`${idPrefix}-role`} error={form.formState.errors.role?.message}>
+        <Select
+          id={`${idPrefix}-role`}
+          value={form.watch('role')}
+          invalid={Boolean(form.formState.errors.role)}
+          onValueChange={(value) =>
+            form.setValue('role', value as StaffRole, { shouldDirty: true, shouldValidate: true })
+          }
+          options={staffRoles.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
+        />
+      </Field>
+      <Field
+        label={passwordLabel}
+        htmlFor={`${idPrefix}-password`}
+        error={form.formState.errors.password?.message}
+      >
+        <Input
+          id={`${idPrefix}-password`}
+          type="text"
+          autoComplete="new-password"
+          placeholder={passwordLabel === 'New password' ? 'Leave blank to keep the current password' : undefined}
+          {...form.register('password')}
+        />
+      </Field>
+    </>
+  )
+}
+
+export function StaffActions({ member, onDeleted }: { member: User; onDeleted: () => void }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [confirm, setConfirm] = useState<'active' | 'delete' | null>(null)
+  const activeMutation = useMutation({
+    mutationFn: () => setStaffActive(member.id, !member.is_active),
+    onSuccess: async () => {
+      setConfirm(null)
+      await queryClient.invalidateQueries({ queryKey: ['school', 'staff'] })
+    },
+  })
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteStaff(member.id),
+    onSuccess: async () => {
+      setConfirm(null)
+      onDeleted()
+      await queryClient.invalidateQueries({ queryKey: ['school', 'staff'] })
+    },
+  })
+  const pending = confirm === 'delete' ? deleteMutation.isPending : activeMutation.isPending
+  const error =
+    confirm === 'delete' && deleteMutation.isError
+      ? getErrorMessage(deleteMutation.error)
+      : confirm === 'active' && activeMutation.isError
+        ? getErrorMessage(activeMutation.error)
+        : undefined
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" aria-label={`Actions for ${member.full_name}`}>
+            <Ellipsis />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => navigate(schoolPath(`/staff/${member.id}`))}>
+            View
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setEditing(true)}>Edit</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setConfirm('active')}>
+            {member.is_active ? 'Deactivate' : 'Activate'}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => setConfirm('delete')}>
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <EditStaffDialog member={member} open={editing} onOpenChange={setEditing} />
+      <ConfirmDialog
+        open={confirm === 'active'}
+        title={member.is_active ? `Deactivate ${member.full_name}?` : `Activate ${member.full_name}?`}
+        description={
+          member.is_active
+            ? 'They will no longer be able to sign in to this school.'
+            : 'They will be able to sign in to this school again.'
+        }
+        confirmLabel={member.is_active ? 'Deactivate' : 'Activate'}
+        destructive={member.is_active}
+        pending={pending}
+        error={error}
+        onConfirm={() => activeMutation.mutate()}
+        onOpenChange={(open) => setConfirm(open ? 'active' : null)}
+      />
+      <ConfirmDialog
+        open={confirm === 'delete'}
+        title={`Delete ${member.full_name}?`}
+        description="This permanently removes their account. They will not be able to sign in."
+        confirmLabel="Delete"
+        destructive
+        pending={pending}
+        error={error}
+        onConfirm={() => deleteMutation.mutate()}
+        onOpenChange={(open) => setConfirm(open ? 'delete' : null)}
+      />
+    </>
+  )
+}

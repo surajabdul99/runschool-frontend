@@ -1,0 +1,65 @@
+const RESERVED_SUBDOMAINS = new Set(['www', 'api', 'app', 'admin', 'static', 'cdn'])
+const RESERVED_PATHS = new Set(['platform', 'login'])
+const PATH_TENANT_HOSTS = new Set(['localhost', '127.0.0.1'])
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+export function normalizeSlug(value: string | null | undefined): string | null {
+  if (!value) return null
+  const slug = value.trim().toLowerCase()
+  if (!SLUG_PATTERN.test(slug) || RESERVED_SUBDOMAINS.has(slug)) return null
+  return slug
+}
+
+export function usesPathTenant(hostname = window.location.hostname): boolean {
+  const host = hostname.split(':')[0]?.toLowerCase().replace(/\.$/, '') ?? ''
+  return PATH_TENANT_HOSTS.has(host)
+}
+
+export function resolveSchoolSlug(
+  hostname = window.location.hostname,
+  pathname = window.location.pathname,
+): string | null {
+  const configured = normalizeSlug(import.meta.env.VITE_SCHOOL_SLUG)
+  if (configured) return configured
+
+  const host = hostname.split(':')[0]?.toLowerCase().replace(/\.$/, '') ?? ''
+  const baseDomain = (import.meta.env.VITE_BASE_DOMAIN || 'runschool.ai').toLowerCase()
+  const fromHost = slugFromHost(host, baseDomain) ?? slugFromLocalhost(host)
+  if (fromHost) return fromHost
+  if (!usesPathTenant(hostname)) return null
+  return slugFromPath(pathname)
+}
+
+export function schoolPath(path = '/'): string {
+  const normalized = path.startsWith('/') ? path : `/${path}`
+  const slug = resolveSchoolSlug()
+  if (!usesPathTenant() || !slug) return normalized
+  if (normalized === '/') return `/${slug}`
+  return `/${slug}${normalized}`
+}
+
+export function schoolPublicAddress(): string | null {
+  const slug = resolveSchoolSlug()
+  if (!slug) return null
+  if (usesPathTenant()) return `${window.location.host}/${slug}`
+  if (window.location.hostname.endsWith('.localhost')) return window.location.host
+  const baseDomain = (import.meta.env.VITE_BASE_DOMAIN || 'runschool.ai').toLowerCase()
+  return `${slug}.${baseDomain}`
+}
+
+function slugFromHost(hostname: string, baseDomain: string): string | null {
+  const suffix = `.${baseDomain}`
+  if (hostname === baseDomain || !hostname.endsWith(suffix)) return null
+  return normalizeSlug(hostname.slice(0, -suffix.length))
+}
+
+function slugFromLocalhost(hostname: string): string | null {
+  if (!hostname.endsWith('.localhost')) return null
+  return slugFromHost(hostname, 'localhost')
+}
+
+function slugFromPath(pathname: string): string | null {
+  const segment = pathname.split('/').filter(Boolean)[0]
+  if (!segment || RESERVED_PATHS.has(segment.toLowerCase())) return null
+  return normalizeSlug(segment)
+}

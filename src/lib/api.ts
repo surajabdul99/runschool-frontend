@@ -1,0 +1,706 @@
+import axios from 'axios'
+
+import type { ApiErrorBody, Page, Role, School, TokenResponse, User } from '@/types/auth'
+import { useAuthStore } from '@/stores/auth-store'
+import { resolveSchoolSlug } from '@/lib/tenant'
+
+const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+
+export const api = axios.create({
+  baseURL: `${apiUrl}/api/v1`,
+})
+
+api.interceptors.request.use((config) => {
+  const urlSlug = resolveSchoolSlug()
+  const storedSlug = useAuthStore.getState().schoolSlug
+  const slug = urlSlug ?? storedSlug
+  const token = useAuthStore.getState().token
+  if (slug) config.headers['X-School-Slug'] = slug
+  if (token && (!urlSlug || storedSlug === urlSlug)) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      const url = error.config?.url ?? ''
+      if (!url.includes('/auth/login')) {
+        useAuthStore.getState().clearSession()
+      }
+    }
+    return Promise.reject(error)
+  },
+)
+
+export interface LoginInput {
+  email: string
+  password: string
+  schoolSlug: string
+}
+
+export async function login(input: LoginInput): Promise<TokenResponse> {
+  const { data } = await api.post<TokenResponse>(
+    '/auth/login',
+    { email: input.email, password: input.password },
+    { headers: { 'X-School-Slug': input.schoolSlug } },
+  )
+  return data
+}
+
+export async function fetchCurrentSchool(): Promise<School> {
+  const { data } = await api.get<School>('/schools/current')
+  return data
+}
+
+export const STAFF_PAGE_SIZE = 10
+
+export type StaffRole = Extract<Role, 'HEADMASTER' | 'ACCOUNTANT' | 'TEACHER'>
+
+export interface StaffInput {
+  email: string
+  full_name: string
+  password: string
+  role: StaffRole
+  phone_number: string | null
+}
+
+export async function fetchStaff(page: number): Promise<Page<User>> {
+  const { data } = await api.get<Page<User>>('/users', {
+    params: { page, page_size: STAFF_PAGE_SIZE },
+  })
+  return data
+}
+
+export async function fetchStaffMember(userId: string): Promise<User> {
+  const { data } = await api.get<User>(`/users/${userId}`)
+  return data
+}
+
+export async function createStaff(input: StaffInput): Promise<User> {
+  const { data } = await api.post<User>('/users', input)
+  return data
+}
+
+export interface StaffUpdate {
+  email: string
+  full_name: string
+  role: StaffRole
+  phone_number: string | null
+  password?: string
+}
+
+export async function updateStaff(userId: string, input: StaffUpdate): Promise<User> {
+  const { data } = await api.patch<User>(`/users/${userId}`, input)
+  return data
+}
+
+export async function deleteStaff(userId: string): Promise<void> {
+  await api.delete(`/users/${userId}`)
+}
+
+export async function setStaffActive(userId: string, isActive: boolean): Promise<User> {
+  const { data } = await api.post<User>(`/users/${userId}/active`, { is_active: isActive })
+  return data
+}
+
+export interface AcademicYear {
+  id: string
+  name: string
+  starts_on: string
+  ends_on: string
+  is_current: boolean
+}
+
+export interface AcademicTerm {
+  id: string
+  name: string
+  sequence: number
+  starts_on: string | null
+  ends_on: string | null
+  is_current: boolean
+  is_locked: boolean
+}
+
+export interface AcademicSection {
+  id: string
+  name: string
+  sort_order: number
+  label: string
+}
+
+export interface AcademicClass {
+  id: string
+  name: string
+  sort_order: number
+  sections: AcademicSection[]
+}
+
+export interface AcademicSetup {
+  years: AcademicYear[]
+  classes: AcademicClass[]
+  suggested_classes: string[]
+}
+
+export interface AcademicYearDetail {
+  year: AcademicYear
+  terms: AcademicTerm[]
+}
+
+export interface YearInput {
+  name: string
+  starts_on: string
+  ends_on: string
+}
+
+export interface TermDatesInput {
+  starts_on: string | null
+  ends_on: string | null
+}
+
+export async function fetchAcademics(): Promise<AcademicSetup> {
+  const { data } = await api.get<AcademicSetup>('/academics')
+  return data
+}
+
+export async function fetchAcademicYear(yearId: string): Promise<AcademicYearDetail> {
+  const { data } = await api.get<AcademicYearDetail>(`/academics/years/${yearId}`)
+  return data
+}
+
+export async function createAcademicYear(input: YearInput): Promise<AcademicYear> {
+  const { data } = await api.post<AcademicYear>('/academics/years', input)
+  return data
+}
+
+export async function updateAcademicYear(yearId: string, input: YearInput): Promise<AcademicYear> {
+  const { data } = await api.patch<AcademicYear>(`/academics/years/${yearId}`, input)
+  return data
+}
+
+export async function setCurrentAcademicYear(yearId: string): Promise<AcademicYear> {
+  const { data } = await api.post<AcademicYear>(`/academics/years/${yearId}/current`)
+  return data
+}
+
+export async function updateTermDates(termId: string, input: TermDatesInput): Promise<AcademicTerm> {
+  const { data } = await api.patch<AcademicTerm>(`/academics/terms/${termId}`, input)
+  return data
+}
+
+export async function setCurrentTerm(termId: string): Promise<AcademicTerm> {
+  const { data } = await api.post<AcademicTerm>(`/academics/terms/${termId}/current`)
+  return data
+}
+
+export async function createClass(name: string): Promise<AcademicClass> {
+  const { data } = await api.post<AcademicClass>('/academics/classes', { name })
+  return data
+}
+
+export async function addStandardClasses(): Promise<AcademicClass[]> {
+  const { data } = await api.post<AcademicClass[]>('/academics/classes/standard')
+  return data
+}
+
+export async function updateClass(classId: string, name: string): Promise<AcademicClass> {
+  const { data } = await api.patch<AcademicClass>(`/academics/classes/${classId}`, { name })
+  return data
+}
+
+export async function moveClass(classId: string, direction: 'up' | 'down'): Promise<AcademicClass> {
+  const { data } = await api.post<AcademicClass>(`/academics/classes/${classId}/move`, { direction })
+  return data
+}
+
+export async function deleteClass(classId: string): Promise<void> {
+  await api.delete(`/academics/classes/${classId}`)
+}
+
+export async function fetchClass(classId: string): Promise<AcademicClass> {
+  const { data } = await api.get<AcademicClass>(`/academics/classes/${classId}`)
+  return data
+}
+
+export async function createSection(classId: string, name: string): Promise<AcademicSection> {
+  const { data } = await api.post<AcademicSection>(`/academics/classes/${classId}/sections`, { name })
+  return data
+}
+
+export async function updateSection(
+  classId: string,
+  sectionId: string,
+  name: string,
+): Promise<AcademicSection> {
+  const { data } = await api.patch<AcademicSection>(
+    `/academics/classes/${classId}/sections/${sectionId}`,
+    { name },
+  )
+  return data
+}
+
+export async function moveSection(
+  classId: string,
+  sectionId: string,
+  direction: 'up' | 'down',
+): Promise<AcademicSection> {
+  const { data } = await api.post<AcademicSection>(
+    `/academics/classes/${classId}/sections/${sectionId}/move`,
+    { direction },
+  )
+  return data
+}
+
+export async function deleteSection(classId: string, sectionId: string): Promise<void> {
+  await api.delete(`/academics/classes/${classId}/sections/${sectionId}`)
+}
+
+export const STUDENT_PAGE_SIZE = 10
+
+export type Sex = 'MALE' | 'FEMALE'
+export type GuardianRelationship = 'MOTHER' | 'FATHER' | 'GUARDIAN'
+
+export interface Student {
+  id: string
+  first_name: string
+  last_name: string
+  sex: Sex
+  date_of_birth: string | null
+  admission_number: string
+  created_at: string
+}
+
+export interface StudentListItem extends Student {
+  placement: string | null
+  guardian_phone: string | null
+}
+
+export interface Guardian {
+  id: string
+  full_name: string
+  phone_number: string
+  relationship: GuardianRelationship
+  is_primary: boolean
+}
+
+export interface Enrollment {
+  id: string
+  academic_year_id: string
+  year_name: string
+  class_id: string
+  class_name: string
+  section_id: string | null
+  section_label: string | null
+}
+
+export interface StudentDetail {
+  student: Student
+  guardians: Guardian[]
+  enrollment: Enrollment | null
+}
+
+export interface StudentInput {
+  first_name: string
+  last_name: string
+  sex: Sex
+  date_of_birth: string | null
+  admission_number: string
+}
+
+export interface GuardianInput {
+  full_name: string
+  phone_number: string
+  relationship: GuardianRelationship
+  is_primary: boolean
+}
+
+export async function fetchStudents(page: number): Promise<Page<StudentListItem>> {
+  const { data } = await api.get<Page<StudentListItem>>('/students', {
+    params: { page, page_size: STUDENT_PAGE_SIZE },
+  })
+  return data
+}
+
+export async function fetchStudent(studentId: string): Promise<StudentDetail> {
+  const { data } = await api.get<StudentDetail>(`/students/${studentId}`)
+  return data
+}
+
+export async function createStudent(input: StudentInput): Promise<Student> {
+  const { data } = await api.post<Student>('/students', input)
+  return data
+}
+
+export async function updateStudent(studentId: string, input: StudentInput): Promise<Student> {
+  const { data } = await api.patch<Student>(`/students/${studentId}`, input)
+  return data
+}
+
+export async function deleteStudent(studentId: string): Promise<void> {
+  await api.delete(`/students/${studentId}`)
+}
+
+export async function createGuardian(studentId: string, input: GuardianInput): Promise<Guardian> {
+  const { data } = await api.post<Guardian>(`/students/${studentId}/guardians`, input)
+  return data
+}
+
+export async function updateGuardian(
+  studentId: string,
+  guardianId: string,
+  input: GuardianInput,
+): Promise<Guardian> {
+  const { data } = await api.patch<Guardian>(`/students/${studentId}/guardians/${guardianId}`, input)
+  return data
+}
+
+export async function deleteGuardian(studentId: string, guardianId: string): Promise<void> {
+  await api.delete(`/students/${studentId}/guardians/${guardianId}`)
+}
+
+export async function placeStudent(
+  studentId: string,
+  classId: string,
+  sectionId: string | null,
+): Promise<Enrollment> {
+  const { data } = await api.put<Enrollment>(`/students/${studentId}/enrollment`, {
+    class_id: classId,
+    section_id: sectionId,
+  })
+  return data
+}
+
+export async function clearStudentPlacement(studentId: string): Promise<void> {
+  await api.delete(`/students/${studentId}/enrollment`)
+}
+
+export type FeeCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'TERMLY' | 'YEARLY'
+export type PaymentMethod = 'CASH' | 'BANK'
+
+export interface FeeYear {
+  id: string
+  name: string
+}
+
+export interface FeeType {
+  id: string
+  name: string
+  is_active: boolean
+}
+
+export interface FeeAmount {
+  id: string
+  fee_type_id: string
+  fee_type_name: string
+  class_id: string | null
+  class_name: string | null
+  cadence: FeeCadence
+  term_sequence: number | null
+  periods: number[] | null
+  amount: number
+}
+
+export interface FeesScreen {
+  year: FeeYear | null
+  types: FeeType[]
+  amounts: FeeAmount[]
+}
+
+export interface FeeTypeInput {
+  name: string
+  is_active: boolean
+}
+
+export interface FeeAmountInput {
+  fee_type_id: string
+  class_id: string | null
+  cadence: FeeCadence
+  term_sequence: number | null
+  periods: number[] | null
+  amount: number
+}
+
+export interface BillListItem {
+  id: string
+  student_id: string
+  student_name: string
+  admission_number: string
+  placement: string | null
+  total: number
+  paid: number
+  balance: number
+  due_now: number
+}
+
+export interface BillsScreen {
+  year_name: string | null
+  current_term: number | null
+  to_collect_now: number
+  still_to_pay: number
+  pupils_to_collect: number
+  items: BillListItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface BillLineView {
+  fee_name: string
+  cadence: FeeCadence
+  term_sequence: number
+  period_count: number
+  amount: number
+  paid: number
+  balance: number
+}
+
+export interface PaymentRecord {
+  id: string
+  amount: number
+  method: PaymentMethod
+  paid_on: string
+  fee_name: string
+  note: string
+  created_at: string
+}
+
+export interface BillDetail {
+  id: string
+  student_id: string
+  student_name: string
+  admission_number: string
+  year_name: string
+  current_term: number
+  total: number
+  paid: number
+  balance: number
+  due_now: number
+  later: number
+  lines: BillLineView[]
+  payments: PaymentRecord[]
+}
+
+export interface GenerateBillsResult {
+  created: number
+  refreshed: number
+  skipped: number
+}
+
+export const BILL_PAGE_SIZE = 10
+
+export async function fetchFees(): Promise<FeesScreen> {
+  const { data } = await api.get<FeesScreen>('/fees')
+  return data
+}
+
+export async function createFeeType(input: FeeTypeInput): Promise<FeeType> {
+  const { data } = await api.post<FeeType>('/fees/types', input)
+  return data
+}
+
+export async function updateFeeType(feeTypeId: string, input: FeeTypeInput): Promise<FeeType> {
+  const { data } = await api.patch<FeeType>(`/fees/types/${feeTypeId}`, input)
+  return data
+}
+
+export async function createFeeAmount(input: FeeAmountInput): Promise<FeeAmount> {
+  const { data } = await api.post<FeeAmount>('/fees/amounts', input)
+  return data
+}
+
+export async function updateFeeAmount(amountId: string, input: FeeAmountInput): Promise<FeeAmount> {
+  const { data } = await api.patch<FeeAmount>(`/fees/amounts/${amountId}`, input)
+  return data
+}
+
+export async function deleteFeeAmount(amountId: string): Promise<void> {
+  await api.delete(`/fees/amounts/${amountId}`)
+}
+
+export async function fetchBills(page: number): Promise<BillsScreen> {
+  const { data } = await api.get<BillsScreen>('/fees/bills', {
+    params: { page, page_size: BILL_PAGE_SIZE },
+  })
+  return data
+}
+
+export async function generateBills(): Promise<GenerateBillsResult> {
+  const { data } = await api.post<GenerateBillsResult>('/fees/bills/generate')
+  return data
+}
+
+export async function fetchBill(billId: string): Promise<BillDetail> {
+  const { data } = await api.get<BillDetail>(`/fees/bills/${billId}`)
+  return data
+}
+
+export async function createPayment(
+  billId: string,
+  input: { amount: number; method: PaymentMethod; paid_on: string; fee_name: string; note: string },
+): Promise<PaymentRecord> {
+  const { data } = await api.post<PaymentRecord>(`/fees/bills/${billId}/payments`, input)
+  return data
+}
+
+export async function deletePayment(billId: string, paymentId: string): Promise<void> {
+  await api.delete(`/fees/bills/${billId}/payments/${paymentId}`)
+}
+
+export interface SchoolSubject {
+  id: string
+  name: string
+  sort_order: number
+  class_ids: string[]
+}
+
+export interface TestType {
+  id: string
+  name: string
+}
+
+export interface AssessmentComponent {
+  id: string
+  name: string
+  test_type_id: string | null
+  test_type_name: string | null
+  weight: number
+  max_score: number
+  sort_order: number
+  has_scores: boolean
+}
+
+export interface AssessmentScheme {
+  components: AssessmentComponent[]
+  weight_total: number
+}
+
+export interface ScoreSheetStudent {
+  student_id: string
+  admission_number: string
+  full_name: string
+  scores: { component_id: string; points: number | null }[]
+}
+
+export interface ScoreSheet {
+  term_id: string
+  subject_id: string
+  is_locked: boolean
+  scheme_ready: boolean
+  components: AssessmentComponent[]
+  students: ScoreSheetStudent[]
+}
+
+export interface ReportCard {
+  student_id: string
+  full_name: string
+  admission_number: string
+  term_id: string
+  term_name: string
+  year_name: string
+  placement: string | null
+  is_locked: boolean
+  scheme_ready: boolean
+  subjects: {
+    name: string
+    total: number | null
+    components: { name: string; weight: number; max_score: number; points: number | null }[]
+  }[]
+}
+
+export async function fetchSubjects(): Promise<SchoolSubject[]> {
+  const { data } = await api.get<SchoolSubject[]>('/marks/subjects')
+  return data
+}
+
+export async function createSubject(name: string): Promise<SchoolSubject> {
+  const { data } = await api.post<SchoolSubject>('/marks/subjects', { name })
+  return data
+}
+
+export async function updateSubject(subjectId: string, name: string): Promise<SchoolSubject> {
+  const { data } = await api.patch<SchoolSubject>(`/marks/subjects/${subjectId}`, { name })
+  return data
+}
+
+export async function setClassSubjects(classId: string, subjectIds: string[]): Promise<string[]> {
+  const { data } = await api.put<string[]>(`/marks/classes/${classId}/subjects`, { subject_ids: subjectIds })
+  return data
+}
+
+export async function fetchTestTypes(): Promise<TestType[]> {
+  const { data } = await api.get<TestType[]>('/marks/test-types')
+  return data
+}
+
+export async function createTestType(name: string): Promise<TestType> {
+  const { data } = await api.post<TestType>('/marks/test-types', { name })
+  return data
+}
+
+export async function updateTestType(typeId: string, name: string): Promise<TestType> {
+  const { data } = await api.patch<TestType>(`/marks/test-types/${typeId}`, { name })
+  return data
+}
+
+export async function fetchScheme(yearId: string): Promise<AssessmentScheme> {
+  const { data } = await api.get<AssessmentScheme>(`/marks/years/${yearId}/components`)
+  return data
+}
+
+export async function createComponent(
+  yearId: string,
+  input: { name: string; test_type_id: string; weight: number; max_score: number; sort_order: number },
+): Promise<AssessmentComponent> {
+  const { data } = await api.post<AssessmentComponent>(`/marks/years/${yearId}/components`, input)
+  return data
+}
+
+export async function updateComponent(
+  componentId: string,
+  input: { name: string; test_type_id: string; weight: number; max_score: number; sort_order: number },
+): Promise<AssessmentComponent> {
+  const { data } = await api.patch<AssessmentComponent>(`/marks/components/${componentId}`, input)
+  return data
+}
+
+export async function deleteComponent(componentId: string): Promise<void> {
+  await api.delete(`/marks/components/${componentId}`)
+}
+
+export async function setTermLocked(termId: string, locked: boolean): Promise<AcademicTerm> {
+  const { data } = await api.post<AcademicTerm>(`/marks/terms/${termId}/lock`, { locked })
+  return data
+}
+
+export async function fetchScoreSheet(classId: string, termId: string, subjectId: string): Promise<ScoreSheet> {
+  const { data } = await api.get<ScoreSheet>('/marks/scores', {
+    params: { class_id: classId, term_id: termId, subject_id: subjectId },
+  })
+  return data
+}
+
+export async function saveScoreSheet(input: {
+  term_id: string
+  subject_id: string
+  entries: { student_id: string; component_id: string; points: number }[]
+}): Promise<ScoreSheet> {
+  const { data } = await api.put<ScoreSheet>('/marks/scores', input)
+  return data
+}
+
+export async function fetchReportCard(studentId: string, termId: string): Promise<ReportCard> {
+  const { data } = await api.get<ReportCard>(`/marks/report-cards/${studentId}`, { params: { term_id: termId } })
+  return data
+}
+
+export function getErrorMessage(error: unknown): string {
+  if (axios.isAxiosError<ApiErrorBody>(error)) {
+    const body = error.response?.data
+    const detail = body?.errors?.[0]?.message
+    if (detail) return detail
+    return body?.message ?? 'Something went wrong. Try again.'
+  }
+  return 'Something went wrong. Try again.'
+}
