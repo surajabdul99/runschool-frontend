@@ -117,7 +117,7 @@ export function CreateSchoolDialog({
         })}
       >
         <SchoolFields
-          form={form}
+          form={sharedSchoolForm(form)}
           slugTouched={slugTouched}
           onSlugTouched={() => setSlugTouched(true)}
         />
@@ -218,13 +218,17 @@ export function EditSchoolDialog({
   )
 }
 
-function SchoolFields<T extends EditSchoolValues>({
+function sharedSchoolForm(form: UseFormReturn<CreateSchoolValues>) {
+  return form as unknown as UseFormReturn<EditSchoolValues>
+}
+
+function SchoolFields({
   form,
   regions = GHANA_REGIONS,
   slugTouched,
   onSlugTouched,
 }: {
-  form: UseFormReturn<T>
+  form: UseFormReturn<EditSchoolValues>
   regions?: readonly string[]
   slugTouched?: boolean
   onSlugTouched?: () => void
@@ -258,28 +262,21 @@ function SchoolFields<T extends EditSchoolValues>({
       <Field label="Category" htmlFor="school-category" error={form.formState.errors.category?.message}>
         <Select
           id="school-category"
-          value={String(form.watch('category' as never) ?? '')}
+          value={form.watch('category')}
           invalid={Boolean(form.formState.errors.category)}
-          onValueChange={(value) =>
-            form.setValue('category' as never, value as never, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
+          onValueChange={(value) => {
+            if (value !== 'BASIC' && value !== 'SHS' && value !== 'COMBINED') return
+            form.setValue('category', value, { shouldDirty: true, shouldValidate: true })
+          }}
           options={categoryOptions}
         />
       </Field>
       <Field label="Region" htmlFor="school-region" error={form.formState.errors.region?.message}>
         <Select
           id="school-region"
-          value={String(form.watch('region' as never) ?? '')}
+          value={form.watch('region')}
           invalid={Boolean(form.formState.errors.region)}
-          onValueChange={(value) =>
-            form.setValue('region' as never, value as never, {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
+          onValueChange={(value) => form.setValue('region', value, { shouldDirty: true, shouldValidate: true })}
           options={regions.map((region) => ({ value: region, label: region }))}
         />
       </Field>
