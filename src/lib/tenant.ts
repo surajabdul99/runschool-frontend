@@ -11,8 +11,8 @@ export function normalizeSlug(value: string | null | undefined): string | null {
 }
 
 export function usesPathTenant(hostname = window.location.hostname): boolean {
-  const host = hostname.split(':')[0]?.toLowerCase().replace(/\.$/, '') ?? ''
-  return PATH_TENANT_HOSTS.has(host)
+  const host = bareHost(hostname)
+  return PATH_TENANT_HOSTS.has(host) || isAzureAppHost(host)
 }
 
 export function resolveSchoolSlug(
@@ -22,7 +22,7 @@ export function resolveSchoolSlug(
   const configured = normalizeSlug(import.meta.env.VITE_SCHOOL_SLUG)
   if (configured) return configured
 
-  const host = hostname.split(':')[0]?.toLowerCase().replace(/\.$/, '') ?? ''
+  const host = bareHost(hostname)
   const baseDomain = (import.meta.env.VITE_BASE_DOMAIN || 'runschool.ai').toLowerCase()
   const fromHost = slugFromHost(host, baseDomain) ?? slugFromLocalhost(host)
   if (fromHost) return fromHost
@@ -42,7 +42,7 @@ export function schoolPublicAddress(): string | null {
   const slug = resolveSchoolSlug()
   if (!slug) return null
   if (usesPathTenant()) return `${window.location.host}/${slug}`
-  if (window.location.hostname.endsWith('.localhost')) return window.location.host
+  if (window.location.hostname.toLowerCase().endsWith('.localhost')) return window.location.host
   const baseDomain = (import.meta.env.VITE_BASE_DOMAIN || 'runschool.ai').toLowerCase()
   return `${slug}.${baseDomain}`
 }
@@ -51,6 +51,18 @@ function slugFromHost(hostname: string, baseDomain: string): string | null {
   const suffix = `.${baseDomain}`
   if (hostname === baseDomain || !hostname.endsWith(suffix)) return null
   return normalizeSlug(hostname.slice(0, -suffix.length))
+}
+
+function bareHost(hostname: string) {
+  return hostname.split(':')[0]?.toLowerCase().replace(/\.$/, '') ?? ''
+}
+
+function isAzureAppHost(hostname: string) {
+  const suffix = '.azurestaticapps.net'
+  if (!hostname.endsWith(suffix)) return false
+  const labels = hostname.slice(0, -suffix.length).split('.').filter(Boolean)
+  const hasRegion = /^\d+$/.test(labels[labels.length - 1] ?? '')
+  return hasRegion ? labels.length === 2 : labels.length === 1
 }
 
 function slugFromLocalhost(hostname: string): string | null {
