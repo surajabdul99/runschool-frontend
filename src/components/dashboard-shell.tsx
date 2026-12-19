@@ -41,12 +41,14 @@ export function DashboardShell({
   links,
   name,
   email,
+  contextLabel,
   onSignOut,
 }: {
   areaLabel: string
   links: readonly DashboardNavLink[]
   name: string
   email: string
+  contextLabel?: string
   onSignOut: () => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -126,6 +128,11 @@ export function DashboardShell({
           >
             <Menu />
           </Button>
+          {contextLabel ? (
+            <p className="min-w-0 truncate text-sm text-muted-foreground">{contextLabel}</p>
+          ) : (
+            <span className="flex-1" />
+          )}
           <AccountMenu name={name} email={email} onSignOut={onSignOut} />
         </header>
         <main className="flex-1 px-4 py-4">

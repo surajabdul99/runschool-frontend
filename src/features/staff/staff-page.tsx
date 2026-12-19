@@ -10,7 +10,6 @@ import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
 import { PageControls } from '@/components/page-controls'
-import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -95,14 +94,29 @@ export function StaffPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
+  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(false)
   const page = Math.max(1, Number(params.get('page')) || 1)
+  const q = params.get('q') ?? ''
+  const [draft, setDraft] = useState(q)
   const staffQuery = useQuery({
-    queryKey: ['school', 'staff', schoolSlug, page],
-    queryFn: () => fetchStaff(page),
+    queryKey: ['school', 'staff', schoolSlug, page, q],
+    queryFn: () => fetchStaff(page, q),
     enabled: Boolean(token && schoolSlug && user?.role === 'PROPRIETOR'),
   })
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (draft.trim() === q) return
+      const updated = new URLSearchParams(params)
+      if (draft.trim()) updated.set('q', draft.trim())
+      else updated.delete('q')
+      updated.set('page', '1')
+      setParams(updated)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [draft, q, params, setParams])
 
   if (user?.role !== 'PROPRIETOR') return <Navigate to={schoolPath('/dashboard')} replace />
 
@@ -113,15 +127,22 @@ export function StaffPage() {
   }
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="Staff"
-        action={
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl leading-tight font-[560] tracking-tight">User accounts</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Search staff"
+            aria-label="Search staff"
+            className="w-56"
+          />
           <Button type="button" onClick={() => setCreating(true)}>
-            New staff
+            Add Staff
           </Button>
-        }
-      />
+        </div>
+      </div>
       <CreateStaffDialog open={creating} onOpenChange={setCreating} />
       {staffQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {staffQuery.isError ? (
@@ -138,11 +159,10 @@ export function StaffPage() {
         </Card>
       ) : null}
       {staffQuery.data ? (
-        <Card>
-          <CardContent className="px-0">
-            <Table className="[&_td:not(:first-child)]:w-px [&_th:not(:first-child)]:w-px">
+        <div className="overflow-hidden rounded-xl border">
+            <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-muted/60 hover:bg-muted/60">
                   <TableHead>Name</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Email</TableHead>
@@ -158,13 +178,17 @@ export function StaffPage() {
                 {staffQuery.data.items.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-muted-foreground">
-                      No staff yet. Add a headmaster, accountant, or teacher.
+                      {q ? 'No staff matches this search.' : 'No staff yet. Add a headmaster, accountant, or teacher.'}
                     </TableCell>
                   </TableRow>
                 ) : (
                   staffQuery.data.items.map((member) => (
-                    <TableRow key={member.id}>
-                      <TableCell className="font-medium">{member.full_name}</TableCell>
+                    <TableRow
+                      key={member.id}
+                      className="cursor-pointer"
+                      onClick={() => navigate(schoolPath(`/staff/${member.id}`))}
+                    >
+                      <TableCell className="font-medium text-primary">{member.full_name}</TableCell>
                       <TableCell>{ROLE_LABELS[member.role]}</TableCell>
                       <TableCell>{member.email}</TableCell>
                       <TableCell>{member.phone_number ?? '—'}</TableCell>
@@ -174,7 +198,7 @@ export function StaffPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>{formatWhen(member.created_at)}</TableCell>
-                      <TableCell>
+                      <TableCell onClick={(event) => event.stopPropagation()}>
                         <StaffActions
                           member={member}
                           onDeleted={() => {
@@ -189,16 +213,15 @@ export function StaffPage() {
                 )}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
-      ) : null}
-      {staffQuery.data && staffQuery.data.total > STAFF_PAGE_SIZE ? (
-        <PageControls
-          page={staffQuery.data.page}
-          pageSize={staffQuery.data.page_size}
-          total={staffQuery.data.total}
-          onPage={setPage}
-        />
+            <div className="border-t px-4 py-3">
+              <PageControls
+                page={staffQuery.data.page}
+                pageSize={staffQuery.data.page_size}
+                total={staffQuery.data.total}
+                onPage={setPage}
+              />
+            </div>
+        </div>
       ) : null}
     </div>
   )

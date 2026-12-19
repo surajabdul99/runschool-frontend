@@ -1,16 +1,27 @@
 import { ClipboardList, GraduationCap, LayoutDashboard, UserRound, Users, Wallet } from 'lucide-react'
 
+import { useQuery } from '@tanstack/react-query'
+
 import { DashboardShell, type DashboardNavLink } from '@/components/dashboard-shell'
+import { fetchAcademics } from '@/lib/api'
 import { queryClient } from '@/lib/query-client'
-import { schoolPath } from '@/lib/tenant'
+import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 import { ROLE_LABELS } from '@/types/auth'
 
 export function AppShell() {
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
+  const token = useAuthStore((state) => state.token)
+  const schoolSlug = resolveSchoolSlug()
   const canManageAcademics = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
   const canReadFees = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
+  const academicsQuery = useQuery({
+    queryKey: ['school', 'academics', schoolSlug],
+    queryFn: fetchAcademics,
+    enabled: Boolean(token && schoolSlug && canManageAcademics),
+  })
+  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
   const links: readonly DashboardNavLink[] = [
     { to: schoolPath('/dashboard'), label: 'Dashboard', icon: LayoutDashboard, end: true },
     ...(canManageAcademics
@@ -57,6 +68,7 @@ export function AppShell() {
   return (
     <DashboardShell
       areaLabel={user ? ROLE_LABELS[user.role] : 'School'}
+      contextLabel={currentYear ? `Current year · ${currentYear.name}` : undefined}
       links={links}
       name={user?.full_name ?? ''}
       email={user?.email ?? ''}

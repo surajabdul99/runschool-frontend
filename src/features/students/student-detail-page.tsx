@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   clearStudentPlacement,
   createGuardian,
@@ -28,6 +29,7 @@ import {
   deleteStudent,
   fetchAcademics,
   fetchStudent,
+  fetchStudentBill,
   getErrorMessage,
   placeStudent,
   updateGuardian,
@@ -40,6 +42,7 @@ import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { formatDate } from '../academics/dates'
+import { formatCedis } from '../fees/money'
 import { StudentFormDialog } from './students-page'
 
 const relationships = ['MOTHER', 'FATHER', 'GUARDIAN'] as const satisfies readonly GuardianRelationship[]
@@ -76,10 +79,13 @@ export function StudentDetailPage() {
   const token = useAuthStore((state) => state.token)
   const navigate = useNavigate()
   const { studentId = '' } = useParams()
+  const [params, setParams] = useSearchParams()
   const schoolSlug = resolveSchoolSlug()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canReadFees = user?.role === 'PROPRIETOR'
+  const tab = params.get('tab') ?? 'personal'
   const studentQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, studentId],
     queryFn: () => fetchStudent(studentId),
@@ -99,8 +105,23 @@ export function StudentDetailPage() {
   const detail = studentQuery.data
   const student = detail?.student
 
+  const tabs = [
+    { id: 'personal', label: 'Personal' },
+    { id: 'guardian', label: 'Guardian' },
+    ...(canReadFees ? [{ id: 'fees', label: 'Fees' }] : []),
+    { id: 'records', label: 'Records' },
+  ]
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : 'personal'
+
+  function setTab(next: string) {
+    const updated = new URLSearchParams(params)
+    if (next === 'personal') updated.delete('tab')
+    else updated.set('tab', next)
+    setParams(updated)
+  }
+
   return (
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-col gap-4">
       <Link to={schoolPath('/students')} className="text-sm text-muted-foreground hover:underline">
         Students
       </Link>
@@ -120,28 +141,92 @@ export function StudentDetailPage() {
       ) : null}
       {student && detail ? (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-2xl leading-tight font-[560] tracking-tight">
-                {student.first_name} {student.last_name}
-              </h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {student.admission_number}
-                {student.date_of_birth ? ` · ${formatDate(student.date_of_birth)}` : ''}
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground">
+                {student.first_name.slice(0, 1)}
+                {student.last_name.slice(0, 1)}
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-[560] tracking-tight">
+                  {student.first_name} {student.last_name}
+                </h1>
+                <p className="truncate text-sm text-muted-foreground">
+                  {detail.enrollment
+                    ? `${detail.enrollment.class_name}${detail.enrollment.section_label ? ` ${detail.enrollment.section_label}` : ''}`
+                    : 'Not placed'}{' '}
+                  • {student.admission_number}
+                </p>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => setEditing(true)}>
-                Edit student
+            <div className="flex items-center gap-2">
+              <Button type="button" onClick={() => setEditing(true)}>
+                Edit
               </Button>
-              <Button type="button" variant="outline" onClick={() => setDeleting(true)}>
-                Delete
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" size="icon" aria-label="More student actions">
+                    <Ellipsis />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
-          <GuardiansCard studentId={student.id} guardians={detail.guardians} />
-          <PlacementCard studentId={student.id} classId={detail.enrollment?.class_id ?? ''} sectionId={detail.enrollment?.section_id ?? ''} placed={detail.enrollment !== null} />
-          <ReportCardSection studentId={student.id} />
+          <div className="flex gap-1 overflow-x-auto border-b">
+            {tabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={
+                  activeTab === item.id
+                    ? 'border-b-2 border-primary px-3 py-2 text-sm font-medium'
+                    : 'px-3 py-2 text-sm text-muted-foreground hover:text-foreground'
+                }
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {activeTab === 'personal' ? (
+            <div className="flex flex-col gap-6">
+              <section className="flex flex-col gap-3">
+                <h2 className="text-sm font-medium">Personal Information</h2>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <DetailItem label="ID" value={student.admission_number} />
+                  <DetailItem label="Full Name" value={`${student.first_name} ${student.last_name}`} />
+                  <DetailItem label="Sex" value={student.sex === 'MALE' ? 'Male' : 'Female'} />
+                  <DetailItem
+                    label="Date of Birth"
+                    value={student.date_of_birth ? formatDate(student.date_of_birth) : '—'}
+                  />
+                  <DetailItem
+                    label="Class"
+                    value={
+                      detail.enrollment
+                        ? `${detail.enrollment.class_name}${detail.enrollment.section_label ? ` ${detail.enrollment.section_label}` : ''}`
+                        : 'Not placed'
+                    }
+                  />
+                  <DetailItem label="Academic year" value={detail.enrollment?.year_name ?? '—'} />
+                </div>
+              </section>
+              <PlacementCard
+                studentId={student.id}
+                classId={detail.enrollment?.class_id ?? ''}
+                sectionId={detail.enrollment?.section_id ?? ''}
+                placed={detail.enrollment !== null}
+              />
+            </div>
+          ) : null}
+          {activeTab === 'guardian' ? <GuardiansCard studentId={student.id} guardians={detail.guardians} /> : null}
+          {activeTab === 'fees' && canReadFees ? <StudentFees studentId={student.id} /> : null}
+          {activeTab === 'records' ? <ReportCardSection studentId={student.id} /> : null}
           <StudentFormDialog student={student} open={editing} onOpenChange={setEditing} />
           <ConfirmDialog
             open={deleting}
@@ -156,6 +241,77 @@ export function StudentDetailPage() {
           />
         </>
       ) : null}
+    </div>
+  )
+}
+
+function DetailItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="truncate text-sm font-medium">{value}</p>
+    </div>
+  )
+}
+
+function StudentFees({ studentId }: { studentId: string }) {
+  const token = useAuthStore((state) => state.token)
+  const schoolSlug = resolveSchoolSlug()
+  const billQuery = useQuery({
+    queryKey: ['school', 'fees', 'student-bill', schoolSlug, studentId],
+    queryFn: () => fetchStudentBill(studentId),
+    enabled: Boolean(token && schoolSlug && studentId),
+    retry: false,
+  })
+  const bill = billQuery.data
+
+  if (billQuery.isPending) return <div className="h-32 animate-pulse rounded-xl bg-muted" />
+  if (billQuery.isError || !bill) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">No bill for this student this year.</p>
+        <Button type="button" variant="outline" asChild>
+          <Link to={schoolPath('/fees/bills')}>Fee Billing</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <DetailItem label="To collect now" value={formatCedis(bill.due_now)} />
+        <DetailItem label="Paid this year" value={formatCedis(bill.paid)} />
+        <DetailItem label="Still to pay" value={formatCedis(bill.balance)} />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">Fee transactions</h2>
+        <Button type="button" asChild>
+          <Link to={schoolPath(`/fees/bills/${bill.id}`)}>Record payment</Link>
+        </Button>
+      </div>
+      {bill.payments.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No payment recorded yet.</p>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Fee</TableHead>
+              <TableHead>Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {bill.payments.map((payment) => (
+              <TableRow key={payment.id}>
+                <TableCell>{formatDate(payment.paid_on)}</TableCell>
+                <TableCell>{payment.fee_name}</TableCell>
+                <TableCell>{formatCedis(payment.amount)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
     </div>
   )
 }

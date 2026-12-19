@@ -91,15 +91,25 @@ export function BillDetailPage() {
       ) : null}
       {bill ? (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="text-2xl leading-tight font-[560] tracking-tight">{bill.student_name}</h1>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {bill.admission_number} · {bill.year_name}
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground">
+                {bill.student_name
+                  .split(' ')
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part[0])
+                  .join('')}
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-[560] tracking-tight">{bill.student_name}</h1>
+                <p className="truncate text-sm text-muted-foreground">
+                  {bill.admission_number} • {bill.year_name}
+                </p>
+              </div>
             </div>
             <Button type="button" disabled={bill.balance === 0} onClick={() => setPaying(true)}>
-              Record payment
+              Collect Fee
             </Button>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">

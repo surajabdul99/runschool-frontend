@@ -3,13 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
-import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -65,7 +64,9 @@ export function AcademicsPage() {
   const token = useAuthStore((state) => state.token)
   const navigate = useNavigate()
   const schoolSlug = resolveSchoolSlug()
+  const [params, setParams] = useSearchParams()
   const [creatingYear, setCreatingYear] = useState(false)
+  const tab = params.get('tab') ?? 'years'
   const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
   const academicsQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug],
@@ -78,15 +79,40 @@ export function AcademicsPage() {
   const setup = academicsQuery.data
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="Academics"
-        action={
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl leading-tight font-[560] tracking-tight">Academics</h1>
+        {tab === 'years' ? (
           <Button type="button" onClick={() => setCreatingYear(true)}>
             New academic year
           </Button>
-        }
-      />
+        ) : null}
+      </div>
+      <div className="flex gap-1 overflow-x-auto border-b">
+        {[
+          { id: 'years', label: 'Academic years' },
+          { id: 'classes', label: 'Classes' },
+          { id: 'subjects', label: 'Subjects' },
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              const updated = new URLSearchParams(params)
+              if (item.id === 'years') updated.delete('tab')
+              else updated.set('tab', item.id)
+              setParams(updated)
+            }}
+            className={
+              tab === item.id
+                ? 'border-b-2 border-primary px-3 py-2 text-sm font-medium'
+                : 'px-3 py-2 text-sm text-muted-foreground hover:text-foreground'
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       {academicsQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {academicsQuery.isError ? (
         <Card>
@@ -103,9 +129,9 @@ export function AcademicsPage() {
       ) : null}
       {setup ? (
         <>
-          <YearsSection years={setup.years} />
-          <SubjectsCard />
-          <ClassesSection setup={setup} />
+          {tab === 'classes' ? <ClassesSection setup={setup} /> : null}
+          {tab === 'subjects' ? <SubjectsCard /> : null}
+          {tab !== 'classes' && tab !== 'subjects' ? <YearsSection years={setup.years} /> : null}
           <YearDialog
             year={null}
             years={setup.years}

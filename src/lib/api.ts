@@ -67,9 +67,9 @@ export interface StaffInput {
   phone_number: string | null
 }
 
-export async function fetchStaff(page: number): Promise<Page<User>> {
+export async function fetchStaff(page: number, q = ''): Promise<Page<User>> {
   const { data } = await api.get<Page<User>>('/users', {
-    params: { page, page_size: STAFF_PAGE_SIZE },
+    params: { page, page_size: STAFF_PAGE_SIZE, q: q || undefined },
   })
   return data
 }
@@ -277,6 +277,12 @@ export interface StudentListItem extends Student {
   guardian_phone: string | null
 }
 
+export interface StudentSummary {
+  total: number
+  unplaced: number
+  classes: { class_id: string; name: string; count: number }[]
+}
+
 export interface Guardian {
   id: string
   full_name: string
@@ -316,10 +322,26 @@ export interface GuardianInput {
   is_primary: boolean
 }
 
-export async function fetchStudents(page: number): Promise<Page<StudentListItem>> {
+export async function fetchStudents(
+  page: number,
+  q = '',
+  classId = '',
+  unplaced = false,
+): Promise<Page<StudentListItem>> {
   const { data } = await api.get<Page<StudentListItem>>('/students', {
-    params: { page, page_size: STUDENT_PAGE_SIZE },
+    params: {
+      page,
+      page_size: STUDENT_PAGE_SIZE,
+      q: q || undefined,
+      class_id: classId || undefined,
+      unplaced: unplaced || undefined,
+    },
   })
+  return data
+}
+
+export async function fetchStudentSummary(): Promise<StudentSummary> {
+  const { data } = await api.get<StudentSummary>('/students/summary')
   return data
 }
 
@@ -427,6 +449,7 @@ export interface BillListItem {
   student_id: string
   student_name: string
   admission_number: string
+  class_id: string | null
   placement: string | null
   total: number
   paid: number
@@ -440,6 +463,7 @@ export interface BillsScreen {
   to_collect_now: number
   still_to_pay: number
   pupils_to_collect: number
+  classes: { class_id: string; name: string; count: number }[]
   items: BillListItem[]
   total: number
   page: number
@@ -519,9 +543,20 @@ export async function deleteFeeAmount(amountId: string): Promise<void> {
   await api.delete(`/fees/amounts/${amountId}`)
 }
 
-export async function fetchBills(page: number): Promise<BillsScreen> {
+export async function fetchBills(
+  page: number,
+  q = '',
+  classId = '',
+  status = '',
+): Promise<BillsScreen> {
   const { data } = await api.get<BillsScreen>('/fees/bills', {
-    params: { page, page_size: BILL_PAGE_SIZE },
+    params: {
+      page,
+      page_size: BILL_PAGE_SIZE,
+      q: q || undefined,
+      class_id: classId || undefined,
+      status: status || undefined,
+    },
   })
   return data
 }
@@ -533,6 +568,11 @@ export async function generateBills(): Promise<GenerateBillsResult> {
 
 export async function fetchBill(billId: string): Promise<BillDetail> {
   const { data } = await api.get<BillDetail>(`/fees/bills/${billId}`)
+  return data
+}
+
+export async function fetchStudentBill(studentId: string): Promise<BillDetail> {
+  const { data } = await api.get<BillDetail>(`/fees/students/${studentId}/bill`)
   return data
 }
 

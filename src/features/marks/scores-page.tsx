@@ -1,19 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 
-import { Field } from '@/components/field'
-import { PageHeader } from '@/components/page-header'
+import { ClassChip } from '@/components/class-chip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   fetchAcademicYear,
   fetchAcademics,
   fetchScoreSheet,
+  fetchStudentSummary,
   fetchSubjects,
   getErrorMessage,
   saveScoreSheet,
@@ -27,9 +26,10 @@ export function ScoresPage() {
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
   const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
-  const [classId, setClassId] = useState('')
-  const [termChoice, setTermChoice] = useState('')
-  const [subjectId, setSubjectId] = useState('')
+  const [params, setParams] = useSearchParams()
+  const classId = params.get('class') ?? ''
+  const termChoice = params.get('term') ?? ''
+  const subjectId = params.get('subject') ?? ''
   const academicsQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug],
     queryFn: fetchAcademics,
@@ -38,6 +38,11 @@ export function ScoresPage() {
   const subjectsQuery = useQuery({
     queryKey: ['school', 'subjects', schoolSlug],
     queryFn: fetchSubjects,
+    enabled: Boolean(token && schoolSlug && canManage),
+  })
+  const summaryQuery = useQuery({
+    queryKey: ['school', 'students', schoolSlug, 'summary'],
+    queryFn: fetchStudentSummary,
     enabled: Boolean(token && schoolSlug && canManage),
   })
   const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
@@ -58,53 +63,87 @@ export function ScoresPage() {
   })
   if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />
 
+  function setScoreParam(key: string, value: string) {
+    const updated = new URLSearchParams(params)
+    if (value) updated.set(key, value)
+    else updated.delete(key)
+    if (key === 'class') updated.delete('subject')
+    setParams(updated)
+  }
+
   const sheet = sheetQuery.data
+  const selectedClass = academicsQuery.data?.classes.find((item) => item.id === classId)
+  const selectedSubject = offered.find((item) => item.id === subjectId)
+  const counts = new Map((summaryQuery.data?.classes ?? []).map((item) => [item.class_id, item.count]))
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <PageHeader title="Record scores" />
-      <p className="text-sm text-muted-foreground">
-        {currentYear ? currentYear.name : 'Set a current academic year first.'}
-      </p>
-      <Card>
-        <CardHeader>
-          <CardTitle>Mark book</CardTitle>
-          <CardDescription>One class, one term, and one subject. A locked term cannot be edited.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <Field label="Class" htmlFor="score-class">
-            <Select
-              id="score-class"
-              value={classId}
-              onValueChange={(value) => {
-                setClassId(value)
-                setSubjectId('')
-              }}
-              placeholder="Choose a class"
-              options={(academicsQuery.data?.classes ?? []).map((item) => ({ value: item.id, label: item.name }))}
+    <div className="flex w-full flex-col gap-4">
+      <div>
+        <h1 className="text-2xl leading-tight font-[560] tracking-tight">Score collection</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {currentYear
+            ? `${currentYear.name}. Choose a class, then a subject.`
+            : 'Set a current academic year first.'}
+        </p>
+      </div>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {(academicsQuery.data?.classes ?? []).map((item) => {
+          const count = counts.get(item.id) ?? 0
+          return (
+            <ClassChip
+              key={item.id}
+              label={`${item.name} (${count})`}
+              active={classId === item.id}
+              disabled={count === 0}
+              onClick={() => setScoreParam('class', item.id)}
             />
-          </Field>
-          <Field label="Term" htmlFor="score-term">
-            <Select
-              id="score-term"
-              value={termId}
-              onValueChange={setTermChoice}
-              placeholder="Choose a term"
-              options={(yearQuery.data?.terms ?? []).map((item) => ({ value: item.id, label: item.name }))}
+          )
+        })}
+      </div>
+      {classId ? (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {(yearQuery.data?.terms ?? []).map((term) => (
+            <ClassChip
+              key={term.id}
+              label={term.is_locked ? `${term.name} · Locked` : term.name}
+              active={termId === term.id}
+              onClick={() => setScoreParam('term', term.id)}
             />
-          </Field>
-          <Field label="Subject" htmlFor="score-subject">
-            <Select
-              id="score-subject"
-              value={subjectId}
-              onValueChange={setSubjectId}
-              placeholder="Choose a subject"
-              disabled={!classId}
-              options={offered.map((item) => ({ value: item.id, label: item.name }))}
-            />
-          </Field>
-        </CardContent>
-      </Card>
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Choose a class to see its subjects.</p>
+      )}
+      {classId && !subjectId ? (
+        offered.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {selectedClass?.name ?? 'This class'} has no subjects yet.
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {offered.map((subject) => (
+              <button
+                key={subject.id}
+                type="button"
+                onClick={() => setScoreParam('subject', subject.id)}
+                className="rounded-xl border bg-card px-4 py-4 text-left transition-colors hover:bg-muted"
+              >
+                <p className="font-medium">{subject.name}</p>
+                <p className="mt-1 text-sm text-muted-foreground">Enter scores</p>
+              </button>
+            ))}
+          </div>
+        )
+      ) : null}
+      {subjectId ? (
+        <button
+          type="button"
+          className="self-start text-sm text-muted-foreground hover:underline"
+          onClick={() => setScoreParam('subject', '')}
+        >
+          {selectedSubject?.name ?? 'Subject'} · Back to subjects
+        </button>
+      ) : null}
       {sheetQuery.isError ? (
         <p className="text-sm text-destructive" role="alert">
           {getErrorMessage(sheetQuery.error)}

@@ -96,6 +96,7 @@ export function FeesPage() {
     <div className="flex w-full flex-col gap-6">
       <PageHeader
         title="Fee Setup"
+        description="Name each fee and set this year’s amount. A class rate replaces the rate for every class."
         action={
           <Button type="button" variant="outline" asChild>
             <Link to={schoolPath('/fees/bills')}>Fee Billing</Link>

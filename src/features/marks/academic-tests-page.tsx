@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate } from 'react-router'
@@ -8,13 +9,27 @@ import { z } from 'zod'
 import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
-import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   createComponent,
   createTestType,
@@ -90,139 +105,205 @@ export function AcademicTestsPage() {
   if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />
 
   const scheme = schemeQuery.data
+  const components = scheme?.components ?? []
   const total = scheme?.weight_total ?? 0
   const ready = total === 100
   const types = typesQuery.data ?? []
+  const remaining = Math.max(100 - total, 0)
+  const canAddTest = Boolean(year) && types.length > 0 && remaining > 0
+  const maxTotal = components.reduce((sum, item) => sum + item.max_score, 0)
+  const missingType = components.some((item) => !item.test_type_id)
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="Academic tests"
-        action={
-          <Button type="button" onClick={() => setCreating(true)} disabled={!year}>
-            New test
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl leading-tight font-[560] tracking-tight">Setup tests</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {year
+              ? `${year.name}. These tests apply to every class and every term.`
+              : 'Set a current academic year before adding tests.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setCreatingType(true)}>
+            Add type
           </Button>
-        }
-      />
-      <p className="text-sm text-muted-foreground">
-        {year
-          ? `${year.name}. These tests are used in every term. Weights add up to 100 before scores can be saved.`
-          : 'Set a current academic year before adding tests.'}
-      </p>
-      <Card>
-        <CardHeader>
-          <CardTitle>Weight</CardTitle>
-          <CardDescription>{ready ? 'Ready for scores.' : `${total} of 100`}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2">
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn('h-full rounded-full', ready ? 'bg-emerald-500' : 'bg-amber-500')}
-              style={{ width: `${Math.min(total, 100)}%` }}
-            />
-          </div>
-          <p className="text-sm text-muted-foreground">{total} of 100</p>
-        </CardContent>
-      </Card>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <Card>
-          <CardHeader>
-            <CardTitle>This year</CardTitle>
-            <CardDescription>Name, type, weight, and maximum.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {schemeQuery.isError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {getErrorMessage(schemeQuery.error)}
-              </p>
-            ) : null}
-            {removeMutation.isError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {getErrorMessage(removeMutation.error)}
-              </p>
-            ) : null}
-            {(scheme?.components.length ?? 0) === 0 && !schemeQuery.isPending ? (
-              <p className="text-sm text-muted-foreground">No tests yet.</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Test</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Weight</TableHead>
-                    <TableHead>Maximum</TableHead>
-                    <TableHead className="w-px" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(scheme?.components ?? []).map((component) => (
-                    <TableRow key={component.id}>
-                      <TableCell className="font-medium">{component.name}</TableCell>
-                      <TableCell>
-                        {component.test_type_name ? (
-                          <Badge variant="outline" className={toneFor(component.test_type_id, types)}>
-                            {component.test_type_name}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground">Choose a type</span>
-                        )}
-                      </TableCell>
-                      <TableCell>{component.weight}</TableCell>
-                      <TableCell>{component.max_score}</TableCell>
-                      <TableCell className="flex gap-2">
-                        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(component)}>
-                          Edit
-                        </Button>
-                        <Button type="button" variant="outline" size="sm" onClick={() => setRemoving(component)}>
-                          Remove
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Test types</CardTitle>
-            <CardDescription>Reusable names such as Exam or Project.</CardDescription>
-            <CardAction>
-              <Button type="button" variant="outline" size="sm" onClick={() => setCreatingType(true)}>
-                New type
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-2">
-            {typesQuery.isError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {getErrorMessage(typesQuery.error)}
-              </p>
-            ) : null}
-            {types.length === 0 && !typesQuery.isPending ? (
-              <p className="text-sm text-muted-foreground">No types yet.</p>
-            ) : (
-              types.map((item, index) => (
-                <div key={item.id} className="flex items-center justify-between gap-2">
-                  <Badge variant="outline" className={TYPE_TONES[index % TYPE_TONES.length]}>
-                    {item.name}
-                  </Badge>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setEditingType(item)}>
-                    Rename
-                  </Button>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+          <Button type="button" onClick={() => setCreating(true)} disabled={!canAddTest}>
+            Add Test
+          </Button>
+        </div>
       </div>
+
+      <section className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-medium">Test types</h2>
+          {types.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Add a type such as Exam before adding a test.</p>
+          ) : null}
+        </div>
+        {typesQuery.isError ? (
+          <p className="text-sm text-destructive" role="alert">
+            {getErrorMessage(typesQuery.error)}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {types.map((item, index) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setEditingType(item)}
+              className="rounded-full"
+            >
+              <Badge variant="outline" className={TYPE_TONES[index % TYPE_TONES.length]}>
+                {item.name}
+              </Badge>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {schemeQuery.isPending || typesQuery.isPending ? (
+        <div className="h-48 animate-pulse rounded-xl bg-muted" />
+      ) : null}
+      {schemeQuery.isError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {getErrorMessage(schemeQuery.error)}
+        </p>
+      ) : null}
+      {removeMutation.isError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {getErrorMessage(removeMutation.error)}
+        </p>
+      ) : null}
+
+      {year && !schemeQuery.isPending && components.length === 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Add Tests</CardTitle>
+            <CardDescription>
+              Tests created here are used in every class and every term. Weights must add up to 100%.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" onClick={() => setCreating(true)} disabled={!canAddTest}>
+              Add Now
+            </Button>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {components.length > 0 ? (
+        <>
+          <div
+            className={cn(
+              'rounded-md px-4 py-3 text-sm',
+              ready
+                ? 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                : total > 100
+                  ? 'bg-destructive/10 text-destructive'
+                  : 'bg-amber-500/10 text-amber-900 dark:text-amber-200',
+            )}
+          >
+            {ready
+              ? 'Total weightage is 100%. Scores can be recorded.'
+              : total > 100
+                ? `Total weightage is ${total}%. Lower or remove a test that has no scores until the total is 100%.`
+                : `Total weightage is ${total}%. Add ${remaining}% more before scores can be saved.`}
+            {missingType ? ' Every test needs a type.' : ''}
+          </div>
+          <div className="overflow-hidden rounded-xl border">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/60 hover:bg-muted/60">
+                  <TableHead>Tests</TableHead>
+                  <TableHead>Test type</TableHead>
+                  <TableHead>Max score</TableHead>
+                  <TableHead>Weightage</TableHead>
+                  <TableHead className="w-12">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {components.map((component) => (
+                  <TableRow key={component.id}>
+                    <TableCell>
+                      <p className="font-medium">{component.name}</p>
+                      {component.has_scores ? (
+                        <p className="text-xs text-muted-foreground">Scores saved · weight and maximum stay</p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      {component.test_type_name ? (
+                        <Badge variant="outline" className={toneFor(component.test_type_id, types)}>
+                          {component.test_type_name}
+                        </Badge>
+                      ) : (
+                        <button
+                          type="button"
+                          className="text-sm text-amber-800 underline dark:text-amber-300"
+                          onClick={() => setEditing(component)}
+                        >
+                          Choose a type
+                        </button>
+                      )}
+                    </TableCell>
+                    <TableCell>{component.max_score}</TableCell>
+                    <TableCell>{component.weight}%</TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button type="button" variant="ghost" size="icon" aria-label={`Actions for ${component.name}`}>
+                            <Ellipsis />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setEditing(component)}>Edit</DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant="destructive"
+                            disabled={component.has_scores}
+                            onSelect={() => setRemoving(component)}
+                          >
+                            Remove
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell>Total</TableCell>
+                  <TableCell />
+                  <TableCell>{maxTotal}</TableCell>
+                  <TableCell className={ready ? 'text-emerald-700 dark:text-emerald-300' : undefined}>
+                    {total}%
+                  </TableCell>
+                  <TableCell />
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </div>
+          {ready ? (
+            <Button type="button" className="self-start" asChild>
+              <Link to={schoolPath('/marks')}>Continue to score collection</Link>
+            </Button>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Score collection stays closed until the total weightage is 100%.
+            </p>
+          )}
+        </>
+      ) : null}
+
       {year ? (
         <TestDialog
           yearId={year.id}
           component={creating ? null : editing}
           types={types}
-          nextOrder={scheme?.components.length ?? 0}
+          nextOrder={components.length}
+          remaining={editing ? remaining + editing.weight : remaining}
           open={creating || editing !== null}
           onOpenChange={(open) => {
             if (!open) {
@@ -254,14 +335,6 @@ export function AcademicTestsPage() {
         }}
         onConfirm={() => removeMutation.mutate()}
       />
-      {!ready && year ? (
-        <p className="text-sm text-muted-foreground">
-          Record scores stays closed until the weights reach 100.{' '}
-          <Link className="text-foreground underline" to={schoolPath('/marks')}>
-            Open the mark book
-          </Link>
-        </p>
-      ) : null}
     </div>
   )
 }
@@ -271,6 +344,7 @@ function TestDialog({
   component,
   types,
   nextOrder,
+  remaining,
   open,
   onOpenChange,
 }: {
@@ -278,6 +352,7 @@ function TestDialog({
   component: AssessmentComponent | null
   types: TestType[]
   nextOrder: number
+  remaining: number
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -318,15 +393,15 @@ function TestDialog({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={component ? 'Edit test' : 'New test'}
+      title={component ? 'Edit Test' : 'Add Test'}
       description={
         locked
-          ? 'Scores already use this test, so the weight and maximum stay.'
-          : 'Weight is this test’s share of 100.'
+          ? 'Scores already use this test, so the weight and maximum stay. You can still rename it or change the type.'
+          : `Applied to all terms and classes. You can use up to ${remaining}%.`
       }
       error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
       pending={mutation.isPending}
-      actionLabel="Save test"
+      actionLabel={component ? 'Save test' : 'Add Test'}
       formId="academic-test-form"
       size="sm"
     >
@@ -340,6 +415,10 @@ function TestDialog({
             form.setError('weight', { message: 'Enter a whole number from 1 to 100' })
             return
           }
+          if (!locked && weight > remaining) {
+            form.setError('weight', { message: `Use ${remaining}% or less` })
+            return
+          }
           if (!Number.isInteger(maxScore) || maxScore < 1) {
             form.setError('maxScore', { message: 'Enter a whole number of at least 1' })
             return
@@ -347,10 +426,10 @@ function TestDialog({
           mutation.mutate(values)
         })}
       >
-        <Field label="Name" htmlFor="test-name" error={form.formState.errors.name?.message}>
+        <Field label="Test name" htmlFor="test-name" error={form.formState.errors.name?.message}>
           <Input id="test-name" {...form.register('name')} />
         </Field>
-        <Field label="Type" htmlFor="test-type" error={form.formState.errors.testTypeId?.message}>
+        <Field label="Test type" htmlFor="test-type" error={form.formState.errors.testTypeId?.message}>
           <Select
             id="test-type"
             value={form.watch('testTypeId')}
@@ -360,10 +439,10 @@ function TestDialog({
             options={types.map((item) => ({ value: item.id, label: item.name }))}
           />
         </Field>
-        <Field label="Weight" htmlFor="test-weight" error={form.formState.errors.weight?.message}>
+        <Field label="Weightage" htmlFor="test-weight" error={form.formState.errors.weight?.message}>
           <Input id="test-weight" inputMode="numeric" disabled={locked} {...form.register('weight')} />
         </Field>
-        <Field label="Maximum score" htmlFor="test-max" error={form.formState.errors.maxScore?.message}>
+        <Field label="Max score" htmlFor="test-max" error={form.formState.errors.maxScore?.message}>
           <Input id="test-max" inputMode="numeric" disabled={locked} {...form.register('maxScore')} />
         </Field>
       </form>
@@ -409,7 +488,7 @@ function TypeDialog({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={testType ? 'Rename type' : 'New type'}
+      title={testType ? 'Rename type' : 'Add type'}
       description="A type can be used on tests in any year."
       error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
       pending={mutation.isPending}
