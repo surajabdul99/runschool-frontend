@@ -1,33 +1,36 @@
 import { CalendarCheck, ClipboardList, GraduationCap, LayoutDashboard, UserRound, Users, Wallet } from 'lucide-react'
-
-import { useQuery } from '@tanstack/react-query'
+import { useLocation } from 'react-router'
 
 import { DashboardShell, type DashboardNavLink } from '@/components/dashboard-shell'
-import { fetchAcademics } from '@/lib/api'
+import { YearSelect } from '@/components/year-select'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import { queryClient } from '@/lib/query-client'
-import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
+import { schoolPath, usesPathTenant } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 import { ROLE_LABELS } from '@/types/auth'
 
 export function AppShell() {
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
-  const token = useAuthStore((state) => state.token)
-  const schoolSlug = resolveSchoolSlug()
   const canManageAcademics = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
   const canReadFees = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
-  const academicsQuery = useQuery({
-    queryKey: ['school', 'academics', schoolSlug],
-    queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug && canManageAcademics),
-  })
-  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
+  const { years, yearId, currentYear, setYearId } = useViewingYear()
+  const location = useLocation()
+  const showYearFilter = usesYearFilter(location.pathname)
   const links: readonly DashboardNavLink[] = [
     { to: schoolPath('/dashboard'), label: 'Dashboard', icon: LayoutDashboard, end: true },
     ...(canManageAcademics
       ? [
           { to: schoolPath('/academics'), label: 'Academics', icon: GraduationCap },
-          { to: schoolPath('/students'), label: 'Students', icon: UserRound },
+          {
+            to: schoolPath('/students'),
+            label: 'Students',
+            icon: UserRound,
+            children: [
+              { to: schoolPath('/students'), label: 'Students', end: true },
+              { to: schoolPath('/students/promotions'), label: 'Promotions', end: true },
+            ],
+          },
           { to: schoolPath('/attendance'), label: 'Attendance', icon: CalendarCheck },
           {
             to: schoolPath('/marks/tests'),
@@ -71,11 +74,38 @@ export function AppShell() {
   return (
     <DashboardShell
       areaLabel={user ? ROLE_LABELS[user.role] : 'School'}
-      contextLabel={currentYear ? `Current year · ${currentYear.name}` : undefined}
+      contextLabel={
+        !showYearFilter && currentYear ? `Current year · ${currentYear.name}` : undefined
+      }
+      contextControl={
+        showYearFilter && years.length > 0 ? (
+          <label className="flex items-center gap-2 whitespace-nowrap text-sm text-muted-foreground">
+            Academic year
+            <YearSelect id="shell-academic-year" years={years} value={yearId} onValueChange={setYearId} />
+          </label>
+        ) : undefined
+      }
       links={links}
       name={user?.full_name ?? ''}
       email={user?.email ?? ''}
       onSignOut={signOut}
     />
   )
+}
+
+function usesYearFilter(pathname: string) {
+  const path = schoolPagePath(pathname)
+  if (path === '/students' || path === '/attendance' || path === '/fees' || path === '/fees/bills') {
+    return true
+  }
+  if (path.startsWith('/students/') && path !== '/students/promotions') return true
+  if (path === '/marks' || path.startsWith('/marks/')) return true
+  if (path.startsWith('/academics/classes/')) return true
+  return false
+}
+
+function schoolPagePath(pathname: string) {
+  if (!usesPathTenant()) return pathname
+  const parts = pathname.split('/').filter(Boolean)
+  return `/${parts.slice(1).join('/')}`
 }

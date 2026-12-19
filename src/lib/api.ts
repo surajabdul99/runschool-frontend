@@ -328,6 +328,7 @@ export async function fetchStudents(
   classId = '',
   unplaced = false,
   pageSize = STUDENT_PAGE_SIZE,
+  yearId = '',
 ): Promise<Page<StudentListItem>> {
   const { data } = await api.get<Page<StudentListItem>>('/students', {
     params: {
@@ -336,18 +337,80 @@ export async function fetchStudents(
       q: q || undefined,
       class_id: classId || undefined,
       unplaced: unplaced || undefined,
+      year_id: yearId || undefined,
     },
   })
   return data
 }
 
-export async function fetchStudentSummary(): Promise<StudentSummary> {
-  const { data } = await api.get<StudentSummary>('/students/summary')
+export async function fetchStudentSummary(yearId = ''): Promise<StudentSummary> {
+  const { data } = await api.get<StudentSummary>('/students/summary', {
+    params: { year_id: yearId || undefined },
+  })
   return data
 }
 
-export async function fetchStudent(studentId: string): Promise<StudentDetail> {
-  const { data } = await api.get<StudentDetail>(`/students/${studentId}`)
+export interface PromotionSummary {
+  from_year_id: string | null
+  from_year_name: string | null
+  to_year_id: string | null
+  to_year_name: string | null
+  pending: number
+  needs_next_year: boolean
+}
+
+export interface PromotionItem {
+  student_id: string
+  admission_number: string
+  full_name: string
+  from_placement: string
+  status: 'promoted' | 'unpromoted'
+  to_placement: string | null
+}
+
+export async function fetchPromotionSummary(): Promise<PromotionSummary> {
+  const { data } = await api.get<PromotionSummary>('/students/promotions/summary')
+  return data
+}
+
+export async function fetchPromotions(input: {
+  from_year_id: string
+  from_class_id: string
+  to_year_id: string
+  page: number
+  q?: string
+  status?: string
+}): Promise<Page<PromotionItem>> {
+  const { data } = await api.get<Page<PromotionItem>>('/students/promotions', {
+    params: {
+      from_year_id: input.from_year_id,
+      from_class_id: input.from_class_id,
+      to_year_id: input.to_year_id,
+      page: input.page,
+      page_size: STUDENT_PAGE_SIZE,
+      q: input.q || undefined,
+      status: input.status || undefined,
+    },
+  })
+  return data
+}
+
+export async function promoteStudents(input: {
+  from_year_id: string
+  from_class_id: string
+  to_year_id: string
+  to_class_id: string
+  section_id?: string
+  student_ids: string[]
+}): Promise<{ promoted: number; skipped: number }> {
+  const { data } = await api.post<{ promoted: number; skipped: number }>('/students/promotions', input)
+  return data
+}
+
+export async function fetchStudent(studentId: string, yearId = ''): Promise<StudentDetail> {
+  const { data } = await api.get<StudentDetail>(`/students/${studentId}`, {
+    params: { year_id: yearId || undefined },
+  })
   return data
 }
 
@@ -515,8 +578,10 @@ export interface GenerateBillsResult {
 
 export const BILL_PAGE_SIZE = 10
 
-export async function fetchFees(): Promise<FeesScreen> {
-  const { data } = await api.get<FeesScreen>('/fees')
+export async function fetchFees(yearId = ''): Promise<FeesScreen> {
+  const { data } = await api.get<FeesScreen>('/fees', {
+    params: { year_id: yearId || undefined },
+  })
   return data
 }
 
@@ -549,6 +614,7 @@ export async function fetchBills(
   q = '',
   classId = '',
   status = '',
+  yearId = '',
 ): Promise<BillsScreen> {
   const { data } = await api.get<BillsScreen>('/fees/bills', {
     params: {
@@ -557,6 +623,7 @@ export async function fetchBills(
       q: q || undefined,
       class_id: classId || undefined,
       status: status || undefined,
+      year_id: yearId || undefined,
     },
   })
   return data
@@ -572,8 +639,10 @@ export async function fetchBill(billId: string): Promise<BillDetail> {
   return data
 }
 
-export async function fetchStudentBill(studentId: string): Promise<BillDetail> {
-  const { data } = await api.get<BillDetail>(`/fees/students/${studentId}/bill`)
+export async function fetchStudentBill(studentId: string, yearId = ''): Promise<BillDetail> {
+  const { data } = await api.get<BillDetail>(`/fees/students/${studentId}/bill`, {
+    params: { year_id: yearId || undefined },
+  })
   return data
 }
 
@@ -875,9 +944,13 @@ export interface AttendanceDaySummary {
   total: number
 }
 
-export async function fetchAttendanceRoll(classId: string, day: string): Promise<AttendanceRoll> {
+export async function fetchAttendanceRoll(
+  classId: string,
+  day: string,
+  yearId = '',
+): Promise<AttendanceRoll> {
   const { data } = await api.get<AttendanceRoll>('/attendance/students', {
-    params: { class_id: classId, day },
+    params: { class_id: classId, day, year_id: yearId || undefined },
   })
   return data
 }
@@ -897,6 +970,7 @@ export async function fetchAttendanceHistory(input: {
   class_id?: string
   mark?: AttendanceMark
   q?: string
+  year_id?: string
 }): Promise<AttendanceHistory> {
   const { data } = await api.get<AttendanceHistory>('/attendance/students/history', {
     params: {
@@ -905,14 +979,15 @@ export async function fetchAttendanceHistory(input: {
       class_id: input.class_id || undefined,
       mark: input.mark,
       q: input.q || undefined,
+      year_id: input.year_id || undefined,
     },
   })
   return data
 }
 
-export async function fetchAttendanceSummary(day: string): Promise<AttendanceDaySummary> {
+export async function fetchAttendanceSummary(day: string, yearId = ''): Promise<AttendanceDaySummary> {
   const { data } = await api.get<AttendanceDaySummary>('/attendance/students/summary', {
-    params: { day },
+    params: { day, year_id: yearId || undefined },
   })
   return data
 }

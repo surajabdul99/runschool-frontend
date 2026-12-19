@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
@@ -29,9 +29,11 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate } from '@/features/academics/dates'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
   STUDENT_PAGE_SIZE,
   createStudent,
+  fetchPromotionSummary,
   fetchStudentSummary,
   fetchStudents,
   updateStudent,
@@ -73,14 +75,20 @@ export function StudentsPage() {
   const unplaced = params.get('unplaced') === '1'
   const [draft, setDraft] = useState(q)
   const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const { year, yearId } = useViewingYear()
   const studentsQuery = useQuery({
-    queryKey: ['school', 'students', schoolSlug, page, q, classId, unplaced],
-    queryFn: () => fetchStudents(page, q, classId, unplaced),
+    queryKey: ['school', 'students', schoolSlug, page, q, classId, unplaced, yearId],
+    queryFn: () => fetchStudents(page, q, classId, unplaced, STUDENT_PAGE_SIZE, yearId),
     enabled: Boolean(token && schoolSlug && canManage),
   })
   const summaryQuery = useQuery({
-    queryKey: ['school', 'students', schoolSlug, 'summary'],
-    queryFn: fetchStudentSummary,
+    queryKey: ['school', 'students', schoolSlug, 'summary', yearId],
+    queryFn: () => fetchStudentSummary(yearId),
+    enabled: Boolean(token && schoolSlug && canManage),
+  })
+  const promotionQuery = useQuery({
+    queryKey: ['school', 'promotions', schoolSlug, 'summary'],
+    queryFn: fetchPromotionSummary,
     enabled: Boolean(token && schoolSlug && canManage),
   })
 
@@ -121,7 +129,12 @@ export function StudentsPage() {
   return (
     <div className="flex w-full flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl leading-tight font-[560] tracking-tight">Students</h1>
+        <div>
+          <h1 className="text-2xl leading-tight font-[560] tracking-tight">Students</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {year ? `Placements for ${year.name}.` : 'Set a current academic year first.'}
+          </p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
             value={draft}
@@ -130,11 +143,34 @@ export function StudentsPage() {
             aria-label="Search students"
             className="w-56"
           />
+          <Button type="button" variant="outline" asChild>
+            <Link to={schoolPath('/students/promotions')}>Promotions</Link>
+          </Button>
           <Button type="button" onClick={() => setCreating(true)}>
             Add Student
           </Button>
         </div>
       </div>
+      {promotionQuery.data?.needs_next_year || (promotionQuery.data?.pending ?? 0) > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-primary/10 px-4 py-3">
+          <p className="text-sm">
+            {promotionQuery.data?.needs_next_year
+              ? `Add the next academic year before promoting students from ${promotionQuery.data.from_year_name}.`
+              : `${promotionQuery.data?.pending} student${promotionQuery.data?.pending === 1 ? '' : 's'} from ${promotionQuery.data?.from_year_name} ${promotionQuery.data?.pending === 1 ? 'has' : 'have'} yet to be promoted.`}
+          </p>
+          <Button type="button" variant="outline" asChild>
+            <Link
+              to={
+                promotionQuery.data?.needs_next_year
+                  ? schoolPath('/academics')
+                  : schoolPath('/students/promotions')
+              }
+            >
+              {promotionQuery.data?.needs_next_year ? 'Add year' : 'Promote now'}
+            </Link>
+          </Button>
+        </div>
+      ) : null}
       <StudentFormDialog
         student={null}
         open={creating}

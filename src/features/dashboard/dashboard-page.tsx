@@ -36,7 +36,7 @@ export function DashboardPage() {
   })
   const summaryQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, 'summary'],
-    queryFn: fetchStudentSummary,
+    queryFn: () => fetchStudentSummary(),
     enabled: Boolean(token && schoolSlug && canManageAcademics),
   })
   const billsQuery = useQuery({

@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -34,7 +35,6 @@ import {
   createComponent,
   createTestType,
   deleteComponent,
-  fetchAcademics,
   fetchScheme,
   fetchTestTypes,
   getErrorMessage,
@@ -78,16 +78,11 @@ export function AcademicTestsPage() {
   const [removing, setRemoving] = useState<AssessmentComponent | null>(null)
   const [creatingType, setCreatingType] = useState(false)
   const [editingType, setEditingType] = useState<TestType | null>(null)
-  const academicsQuery = useQuery({
-    queryKey: ['school', 'academics', schoolSlug],
-    queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug && canManage),
-  })
-  const year = academicsQuery.data?.years.find((item) => item.is_current)
+  const { year, yearId } = useViewingYear()
   const schemeQuery = useQuery({
-    queryKey: ['school', 'scheme', schoolSlug, year?.id],
-    queryFn: () => fetchScheme(year?.id ?? ''),
-    enabled: Boolean(token && year?.id),
+    queryKey: ['school', 'scheme', schoolSlug, yearId],
+    queryFn: () => fetchScheme(yearId),
+    enabled: Boolean(token && yearId),
   })
   const typesQuery = useQuery({
     queryKey: ['school', 'test-types', schoolSlug],
@@ -99,7 +94,7 @@ export function AcademicTestsPage() {
     mutationFn: () => deleteComponent(removing?.id ?? ''),
     onSuccess: async () => {
       setRemoving(null)
-      await queryClient.invalidateQueries({ queryKey: ['school', 'scheme', schoolSlug, year?.id] })
+      await queryClient.invalidateQueries({ queryKey: ['school', 'scheme', schoolSlug, yearId] })
     },
   })
   if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />

@@ -38,6 +38,7 @@ import {
   type GuardianRelationship,
 } from '@/lib/api'
 import { ReportCardSection } from '@/features/marks/report-card'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -86,9 +87,10 @@ export function StudentDetailPage() {
   const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
   const canReadFees = user?.role === 'PROPRIETOR'
   const tab = params.get('tab') ?? 'personal'
+  const { yearId, isCurrentYear } = useViewingYear()
   const studentQuery = useQuery({
-    queryKey: ['school', 'students', schoolSlug, studentId],
-    queryFn: () => fetchStudent(studentId),
+    queryKey: ['school', 'students', schoolSlug, studentId, yearId],
+    queryFn: () => fetchStudent(studentId, yearId),
     enabled: Boolean(token && schoolSlug && studentId && canManage),
   })
   const queryClient = useQueryClient()
@@ -221,6 +223,8 @@ export function StudentDetailPage() {
                 classId={detail.enrollment?.class_id ?? ''}
                 sectionId={detail.enrollment?.section_id ?? ''}
                 placed={detail.enrollment !== null}
+                canEdit={isCurrentYear}
+                yearName={detail.enrollment?.year_name ?? ''}
               />
             </div>
           ) : null}
@@ -259,9 +263,10 @@ function DetailItem({ label, value }: { label: string; value: string }) {
 function StudentFees({ studentId }: { studentId: string }) {
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
+  const { yearId } = useViewingYear()
   const billQuery = useQuery({
-    queryKey: ['school', 'fees', 'student-bill', schoolSlug, studentId],
-    queryFn: () => fetchStudentBill(studentId),
+    queryKey: ['school', 'fees', 'student-bill', schoolSlug, studentId, yearId],
+    queryFn: () => fetchStudentBill(studentId, yearId),
     enabled: Boolean(token && schoolSlug && studentId),
     retry: false,
   })
@@ -532,11 +537,15 @@ function PlacementCard({
   classId,
   sectionId,
   placed,
+  canEdit,
+  yearName,
 }: {
   studentId: string
   classId: string
   sectionId: string
   placed: boolean
+  canEdit: boolean
+  yearName: string
 }) {
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
@@ -575,10 +584,17 @@ function PlacementCard({
       <CardHeader>
         <CardTitle>Class this year</CardTitle>
         <CardDescription>
-          {currentYear ? `Placement for ${currentYear.name}.` : 'Set a current academic year before placing a student.'}
+          {canEdit
+            ? currentYear
+              ? `Placement for ${currentYear.name}.`
+              : 'Set a current academic year before placing a student.'
+            : yearName
+              ? `Placement for ${yearName}. Switch to the current year to change it.`
+              : 'This student was not placed in the selected year.'}
         </CardDescription>
       </CardHeader>
       <CardContent>
+        {canEdit ? (
         <form
           className="flex flex-col gap-4"
           onSubmit={form.handleSubmit((values) => {
@@ -637,6 +653,11 @@ function PlacementCard({
             ) : null}
           </div>
         </form>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {placed ? 'This placement is kept for the selected year.' : 'No class is recorded for this year.'}
+          </p>
+        )}
       </CardContent>
     </Card>
   )

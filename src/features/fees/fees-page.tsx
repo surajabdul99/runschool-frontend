@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -82,10 +83,11 @@ export function FeesPage() {
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
   const canRead = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
-  const canEdit = user?.role === 'PROPRIETOR'
+  const { yearId, isCurrentYear } = useViewingYear()
+  const canEdit = user?.role === 'PROPRIETOR' && isCurrentYear
   const feesQuery = useQuery({
-    queryKey: ['school', 'fees', schoolSlug],
-    queryFn: fetchFees,
+    queryKey: ['school', 'fees', schoolSlug, yearId],
+    queryFn: () => fetchFees(yearId),
     enabled: Boolean(token && schoolSlug && canRead),
   })
 

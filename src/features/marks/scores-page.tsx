@@ -7,9 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
   fetchAcademicYear,
-  fetchAcademics,
   fetchScoreSheet,
   fetchStudentSummary,
   fetchSubjects,
@@ -29,30 +29,25 @@ export function ScoresPage() {
   const classId = params.get('class') ?? ''
   const termChoice = params.get('term') ?? ''
   const subjectId = params.get('subject') ?? ''
-  const academicsQuery = useQuery({
-    queryKey: ['school', 'academics', schoolSlug],
-    queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug && canManage),
-  })
+  const { year, yearId, classes } = useViewingYear()
   const subjectsQuery = useQuery({
     queryKey: ['school', 'subjects', schoolSlug],
     queryFn: fetchSubjects,
     enabled: Boolean(token && schoolSlug && canManage),
   })
   const summaryQuery = useQuery({
-    queryKey: ['school', 'students', schoolSlug, 'summary'],
-    queryFn: fetchStudentSummary,
+    queryKey: ['school', 'students', schoolSlug, 'summary', yearId],
+    queryFn: () => fetchStudentSummary(yearId),
     enabled: Boolean(token && schoolSlug && canManage),
   })
-  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
   const yearQuery = useQuery({
-    queryKey: ['school', 'academics', 'year', schoolSlug, currentYear?.id],
-    queryFn: () => fetchAcademicYear(currentYear?.id ?? ''),
-    enabled: Boolean(token && currentYear?.id),
+    queryKey: ['school', 'academics', 'year', schoolSlug, yearId],
+    queryFn: () => fetchAcademicYear(yearId),
+    enabled: Boolean(token && yearId),
   })
-  const defaultTermId =
-    yearQuery.data?.terms.find((term) => term.is_current)?.id ?? yearQuery.data?.terms[0]?.id ?? ''
-  const termId = termChoice || defaultTermId
+  const terms = yearQuery.data?.terms ?? []
+  const defaultTermId = terms.find((term) => term.is_current)?.id ?? terms[0]?.id ?? ''
+  const termId = terms.some((term) => term.id === termChoice) ? termChoice : defaultTermId
   const offered = (subjectsQuery.data ?? []).filter((subject) => subject.class_ids.includes(classId))
   const ready = Boolean(classId && termId && subjectId)
   const sheetQuery = useQuery({
@@ -71,7 +66,7 @@ export function ScoresPage() {
   }
 
   const sheet = sheetQuery.data
-  const selectedClass = academicsQuery.data?.classes.find((item) => item.id === classId)
+  const selectedClass = classes.find((item) => item.id === classId)
   const selectedSubject = offered.find((item) => item.id === subjectId)
   const counts = new Map((summaryQuery.data?.classes ?? []).map((item) => [item.class_id, item.count]))
 
@@ -80,13 +75,13 @@ export function ScoresPage() {
       <div>
         <h1 className="text-2xl leading-tight font-[560] tracking-tight">Score collection</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {currentYear
-            ? `${currentYear.name}. Choose a class, then a subject.`
+          {year
+            ? `${year.name}. Choose a class, then a subject.`
             : 'Set a current academic year first.'}
         </p>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {(academicsQuery.data?.classes ?? []).map((item) => {
+        {classes.map((item) => {
           const count = counts.get(item.id) ?? 0
           return (
             <ClassChip
@@ -101,7 +96,7 @@ export function ScoresPage() {
       </div>
       {classId ? (
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {(yearQuery.data?.terms ?? []).map((term) => (
+          {terms.map((term) => (
             <ClassChip
               key={term.id}
               label={term.is_locked ? `${term.name} · Locked` : term.name}

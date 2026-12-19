@@ -28,6 +28,7 @@ import { ReportCardSetupPage } from '@/features/marks/report-card-setup-page'
 import { ReportsPage } from '@/features/marks/reports-page'
 import { ScoresPage } from '@/features/marks/scores-page'
 import { StaffDetailPage } from '@/features/staff/staff-detail-page'
+import { PromotionsPage } from '@/features/students/promotions-page'
 import { StudentDetailPage } from '@/features/students/student-detail-page'
 import { StudentsPage } from '@/features/students/students-page'
 import { StaffPage } from '@/features/staff/staff-page'
@@ -65,6 +66,7 @@ export function App() {
                       <Route path="/:schoolSlug/academics/years/:yearId" element={<AcademicYearPage />} />
                       <Route path="/:schoolSlug/academics/classes/:classId" element={<AcademicClassPage />} />
                       <Route path="/:schoolSlug/students" element={<StudentsPage />} />
+                      <Route path="/:schoolSlug/students/promotions" element={<PromotionsPage />} />
                       <Route path="/:schoolSlug/students/:studentId" element={<StudentDetailPage />} />
                       <Route path="/:schoolSlug/marks" element={<ScoresPage />} />
                       <Route path="/:schoolSlug/marks/tests" element={<AcademicTestsPage />} />
@@ -93,6 +95,7 @@ export function App() {
                       <Route path="/academics/years/:yearId" element={<AcademicYearPage />} />
                       <Route path="/academics/classes/:classId" element={<AcademicClassPage />} />
                       <Route path="/students" element={<StudentsPage />} />
+                      <Route path="/students/promotions" element={<PromotionsPage />} />
                       <Route path="/students/:studentId" element={<StudentDetailPage />} />
                       <Route path="/marks" element={<ScoresPage />} />
                       <Route path="/marks/tests" element={<AcademicTestsPage />} />

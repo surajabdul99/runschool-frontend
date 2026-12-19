@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate } from '@/features/academics/dates'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
-  fetchAcademics,
   fetchAttendanceHistory,
   fetchAttendanceRoll,
   fetchStudentSummary,
@@ -29,20 +29,28 @@ export function AttendancePage() {
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'history' ? 'history' : 'mark'
   const classId = params.get('class') ?? ''
-  const day = params.get('day') || todayIso()
   const q = params.get('q') ?? ''
   const markFilter = params.get('mark')
-  const dateFrom = params.get('from') || shiftIso(day, -6)
-  const dateTo = params.get('to') || day
   const [draft, setDraft] = useState(q)
-  const academicsQuery = useQuery({
-    queryKey: ['school', 'academics', schoolSlug],
-    queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug && canManage),
-  })
+  const { year, yearId, isCurrentYear, classes } = useViewingYear()
+  const fallbackDay = year ? defaultDayForYear(year.starts_on, year.ends_on) : todayIso()
+  const chosenDay = params.get('day') ?? ''
+  const day =
+    year && chosenDay && chosenDay >= year.starts_on && chosenDay <= year.ends_on
+      ? chosenDay
+      : fallbackDay
+  const chosenFrom = params.get('from') ?? ''
+  const chosenTo = params.get('to') ?? ''
+  const rawFrom =
+    year && chosenFrom && chosenFrom >= year.starts_on && chosenFrom <= year.ends_on
+      ? chosenFrom
+      : shiftIso(day, -6)
+  const dateFrom = year && rawFrom < year.starts_on ? year.starts_on : rawFrom
+  const dateTo =
+    year && chosenTo && chosenTo >= year.starts_on && chosenTo <= year.ends_on ? chosenTo : day
   const summaryQuery = useQuery({
-    queryKey: ['school', 'students', schoolSlug, 'summary'],
-    queryFn: fetchStudentSummary,
+    queryKey: ['school', 'students', schoolSlug, 'summary', yearId],
+    queryFn: () => fetchStudentSummary(yearId),
     enabled: Boolean(token && schoolSlug && canManage),
   })
 
@@ -67,7 +75,6 @@ export function AttendancePage() {
   }
 
   const counts = new Map((summaryQuery.data?.classes ?? []).map((item) => [item.class_id, item.count]))
-  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -75,8 +82,10 @@ export function AttendancePage() {
         <div>
           <h1 className="text-2xl leading-tight font-[560] tracking-tight">Student attendance</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {currentYear
-              ? `${currentYear.name}. Mark a class for the day, then review earlier records.`
+            {year
+              ? isCurrentYear
+                ? `${year.name}. Mark a class for the day, then review earlier records.`
+                : `${year.name}. Review attendance recorded for this year.`
               : 'Set a current academic year first.'}
           </p>
         </div>
@@ -102,8 +111,10 @@ export function AttendancePage() {
         <MarkRoll
           classId={classId}
           day={day}
+          yearId={yearId}
+          canMark={isCurrentYear}
           counts={counts}
-          classes={academicsQuery.data?.classes ?? []}
+          classes={classes}
           onClass={(value) => setAttendanceParam('class', value)}
           onDay={(value) => setAttendanceParam('day', value)}
         />
@@ -114,8 +125,9 @@ export function AttendancePage() {
           dateTo={dateTo}
           mark={markFilter === 'PRESENT' || markFilter === 'ABSENT' ? markFilter : ''}
           q={q}
+          yearId={yearId}
           counts={counts}
-          classes={academicsQuery.data?.classes ?? []}
+          classes={classes}
           onClass={(value) => setAttendanceParam('class', value)}
           onFrom={(value) => setAttendanceParam('from', value)}
           onTo={(value) => setAttendanceParam('to', value)}
@@ -129,6 +141,8 @@ export function AttendancePage() {
 function MarkRoll({
   classId,
   day,
+  yearId,
+  canMark,
   counts,
   classes,
   onClass,
@@ -136,6 +150,8 @@ function MarkRoll({
 }: {
   classId: string
   day: string
+  yearId: string
+  canMark: boolean
   counts: Map<string, number>
   classes: { id: string; name: string }[]
   onClass: (value: string) => void
@@ -143,9 +159,9 @@ function MarkRoll({
 }) {
   const schoolSlug = resolveSchoolSlug()
   const rollQuery = useQuery({
-    queryKey: ['school', 'attendance', schoolSlug, classId, day],
-    queryFn: () => fetchAttendanceRoll(classId, day),
-    enabled: Boolean(classId && day),
+    queryKey: ['school', 'attendance', schoolSlug, classId, day, yearId],
+    queryFn: () => fetchAttendanceRoll(classId, day, yearId),
+    enabled: Boolean(classId && day && yearId),
   })
   const roll = rollQuery.data
 
@@ -180,10 +196,11 @@ function MarkRoll({
       {rollQuery.isPending && classId ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {roll ? (
         <RollEditor
-          key={`${classId}:${day}:${rollQuery.dataUpdatedAt}`}
+          key={`${classId}:${day}:${yearId}:${rollQuery.dataUpdatedAt}`}
           roll={roll}
           classId={classId}
           day={day}
+          canMark={canMark}
         />
       ) : null}
     </>
@@ -194,10 +211,12 @@ function RollEditor({
   roll,
   classId,
   day,
+  canMark,
 }: {
   roll: AttendanceRoll
   classId: string
   day: string
+  canMark: boolean
 }) {
   const queryClient = useQueryClient()
   const [drafts, setDrafts] = useState<Record<string, AttendanceMark | null>>(() =>
@@ -220,6 +239,7 @@ function RollEditor({
         <p className="text-sm text-muted-foreground">
           {roll.class_name} · {formatDate(roll.day)} · {roll.present} present · {roll.absent} absent · {roll.unmarked} not marked
         </p>
+        {canMark ? (
         <div className="flex gap-2">
           <Button
             type="button"
@@ -249,6 +269,7 @@ function RollEditor({
             Save roll
           </Button>
         </div>
+        ) : null}
       </div>
       {saveMutation.isError ? (
         <p className="text-sm text-destructive" role="alert">
@@ -281,6 +302,7 @@ function RollEditor({
                       <ClassChip
                         label="Present"
                         active={drafts[item.student_id] === 'PRESENT'}
+                        disabled={!canMark}
                         onClick={() =>
                           setDrafts((current) => ({ ...current, [item.student_id]: 'PRESENT' }))
                         }
@@ -289,6 +311,7 @@ function RollEditor({
                         label="Absent"
                         tone="danger"
                         active={drafts[item.student_id] === 'ABSENT'}
+                        disabled={!canMark}
                         onClick={() =>
                           setDrafts((current) => ({ ...current, [item.student_id]: 'ABSENT' }))
                         }
@@ -311,6 +334,7 @@ function AttendanceHistory({
   dateTo,
   mark,
   q,
+  yearId,
   counts,
   classes,
   onClass,
@@ -323,6 +347,7 @@ function AttendanceHistory({
   dateTo: string
   mark: AttendanceMark | ''
   q: string
+  yearId: string
   counts: Map<string, number>
   classes: { id: string; name: string }[]
   onClass: (value: string) => void
@@ -332,7 +357,18 @@ function AttendanceHistory({
 }) {
   const schoolSlug = resolveSchoolSlug()
   const historyQuery = useQuery({
-    queryKey: ['school', 'attendance', 'history', schoolSlug, classId, dateFrom, dateTo, mark, q],
+    queryKey: [
+      'school',
+      'attendance',
+      'history',
+      schoolSlug,
+      classId,
+      dateFrom,
+      dateTo,
+      mark,
+      q,
+      yearId,
+    ],
     queryFn: () =>
       fetchAttendanceHistory({
         date_from: dateFrom,
@@ -340,8 +376,9 @@ function AttendanceHistory({
         class_id: classId,
         mark: mark || undefined,
         q,
+        year_id: yearId,
       }),
-    enabled: Boolean(dateFrom && dateTo),
+    enabled: Boolean(dateFrom && dateTo && yearId),
   })
   const history = historyQuery.data
 
@@ -428,6 +465,13 @@ function AttendanceHistory({
       ) : null}
     </>
   )
+}
+
+function defaultDayForYear(startsOn: string, endsOn: string) {
+  const today = todayIso()
+  if (today < startsOn) return startsOn
+  if (today > endsOn) return endsOn
+  return today
 }
 
 function todayIso() {

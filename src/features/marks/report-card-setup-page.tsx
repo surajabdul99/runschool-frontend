@@ -4,10 +4,10 @@ import { Navigate } from 'react-router'
 
 import { AppDialog } from '@/components/app-dialog'
 import { Field } from '@/components/field'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  fetchAcademics,
   fetchReportCardTemplate,
   fetchScheme,
   getErrorMessage,
@@ -65,16 +65,11 @@ export function ReportCardSetupPage() {
     queryFn: fetchReportCardTemplate,
     enabled: Boolean(token && schoolSlug && canManage),
   })
-  const academicsQuery = useQuery({
-    queryKey: ['school', 'academics', schoolSlug],
-    queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug && canManage),
-  })
-  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
+  const { year } = useViewingYear()
   const schemeQuery = useQuery({
-    queryKey: ['school', 'scheme', schoolSlug, currentYear?.id],
-    queryFn: () => fetchScheme(currentYear?.id ?? ''),
-    enabled: Boolean(token && currentYear?.id && canManage),
+    queryKey: ['school', 'scheme', schoolSlug, year?.id],
+    queryFn: () => fetchScheme(year?.id ?? ''),
+    enabled: Boolean(token && year?.id && canManage),
   })
   const saveMutation = useMutation({
     mutationFn: saveReportCardTemplate,
@@ -92,7 +87,7 @@ export function ReportCardSetupPage() {
 
   const template = templateQuery.data
   const subjects = previewSubjects(schemeQuery.data?.components ?? [])
-  const student = { ...sampleStudent, year_name: currentYear?.name ?? sampleStudent.year_name }
+  const student = { ...sampleStudent, year_name: year?.name ?? sampleStudent.year_name }
 
   function save(next: ReportCardTemplate) {
     saveMutation.mutate(next)

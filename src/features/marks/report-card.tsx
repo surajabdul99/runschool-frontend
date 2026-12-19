@@ -5,10 +5,10 @@ import { Link } from 'react-router'
 import { ClassChip } from '@/components/class-chip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
   downloadStudentReportPdf,
   fetchAcademicYear,
-  fetchAcademics,
   fetchReportCard,
   fetchReportCardTemplate,
   getDownloadErrorMessage,
@@ -30,20 +30,15 @@ export function ReportCardSection({
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
   const [termChoice, setTermChoice] = useState(initialTermId)
-  const academicsQuery = useQuery({
-    queryKey: ['school', 'academics', schoolSlug],
-    queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug),
-  })
-  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
+  const { year, yearId } = useViewingYear()
   const yearQuery = useQuery({
-    queryKey: ['school', 'academics', 'year', schoolSlug, currentYear?.id],
-    queryFn: () => fetchAcademicYear(currentYear?.id ?? ''),
-    enabled: Boolean(currentYear?.id),
+    queryKey: ['school', 'academics', 'year', schoolSlug, yearId],
+    queryFn: () => fetchAcademicYear(yearId),
+    enabled: Boolean(yearId),
   })
-  const defaultTermId =
-    yearQuery.data?.terms.find((term) => term.is_current)?.id ?? yearQuery.data?.terms[0]?.id ?? ''
-  const termId = termChoice || defaultTermId
+  const terms = yearQuery.data?.terms ?? []
+  const defaultTermId = terms.find((term) => term.is_current)?.id ?? terms[0]?.id ?? ''
+  const termId = terms.some((term) => term.id === termChoice) ? termChoice : defaultTermId
   const reportQuery = useQuery({
     queryKey: ['school', 'report', schoolSlug, studentId, termId],
     queryFn: () => fetchReportCard(studentId, termId),
@@ -68,12 +63,12 @@ export function ReportCardSection({
         <div>
           <h2 className="text-sm font-medium">Report card</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {currentYear
-              ? `${currentYear.name}. This card uses the school report card template.`
+            {year
+              ? `${year.name}. This card uses the school report card template.`
               : 'Set a current academic year first.'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" asChild>
             <Link to={schoolPath('/marks/report-card')}>Report card setup</Link>
           </Button>
@@ -90,7 +85,7 @@ export function ReportCardSection({
         </div>
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1 print:hidden">
-        {(yearQuery.data?.terms ?? []).map((term) => (
+        {terms.map((term) => (
           <ClassChip
             key={term.id}
             label={term.name}

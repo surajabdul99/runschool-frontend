@@ -42,6 +42,7 @@ export function DashboardShell({
   name,
   email,
   contextLabel,
+  contextControl,
   onSignOut,
 }: {
   areaLabel: string
@@ -49,6 +50,7 @@ export function DashboardShell({
   name: string
   email: string
   contextLabel?: string
+  contextControl?: ReactNode
   onSignOut: () => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -128,7 +130,9 @@ export function DashboardShell({
           >
             <Menu />
           </Button>
-          {contextLabel ? (
+          {contextControl ? (
+            <div className="min-w-0">{contextControl}</div>
+          ) : contextLabel ? (
             <p className="min-w-0 truncate text-sm text-muted-foreground">{contextLabel}</p>
           ) : (
             <span className="flex-1" />

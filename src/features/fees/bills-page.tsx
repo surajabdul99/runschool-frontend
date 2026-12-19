@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { useViewingYear } from '@/hooks/use-viewing-year'
 import { BILL_PAGE_SIZE, fetchBills, generateBills, getErrorMessage, type GenerateBillsResult } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
@@ -34,10 +35,11 @@ export function BillsPage() {
   const status = params.get('status') ?? ''
   const [draft, setDraft] = useState(q)
   const canRead = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
+  const { yearId, isCurrentYear } = useViewingYear()
   const queryClient = useQueryClient()
   const billsQuery = useQuery({
-    queryKey: ['school', 'fees', 'bills', schoolSlug, page, q, classId, status],
-    queryFn: () => fetchBills(page, q, classId, status),
+    queryKey: ['school', 'fees', 'bills', schoolSlug, page, q, classId, status, yearId],
+    queryFn: () => fetchBills(page, q, classId, status, yearId),
     enabled: Boolean(token && schoolSlug && canRead),
   })
   const generateMutation = useMutation({
@@ -101,9 +103,11 @@ export function BillsPage() {
             aria-label="Search students"
             className="w-56"
           />
-          <Button type="button" disabled={generateMutation.isPending} onClick={() => generateMutation.mutate()}>
-            {generateMutation.isPending ? 'Updating…' : 'Update bills'}
-          </Button>
+          {isCurrentYear ? (
+            <Button type="button" disabled={generateMutation.isPending} onClick={() => generateMutation.mutate()}>
+              {generateMutation.isPending ? 'Updating…' : 'Update bills'}
+            </Button>
+          ) : null}
         </div>
       </div>
       {result ? <p className="text-sm text-muted-foreground">{generateSummary(result)}</p> : null}
