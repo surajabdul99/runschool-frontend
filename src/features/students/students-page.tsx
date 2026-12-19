@@ -43,6 +43,7 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
+import { canManageAcademics, canTeach } from '@/types/auth'
 
 const sexes = ['MALE', 'FEMALE'] as const satisfies readonly Sex[]
 
@@ -74,17 +75,18 @@ export function StudentsPage() {
   const classId = params.get('class') ?? ''
   const unplaced = params.get('unplaced') === '1'
   const [draft, setDraft] = useState(q)
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canManageAcademics(user?.role)
+  const canView = canTeach(user?.role)
   const { year, yearId } = useViewingYear()
   const studentsQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, page, q, classId, unplaced, yearId],
     queryFn: () => fetchStudents(page, q, classId, unplaced, STUDENT_PAGE_SIZE, yearId),
-    enabled: Boolean(token && schoolSlug && canManage),
+    enabled: Boolean(token && schoolSlug && canView),
   })
   const summaryQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, 'summary', yearId],
     queryFn: () => fetchStudentSummary(yearId),
-    enabled: Boolean(token && schoolSlug && canManage),
+    enabled: Boolean(token && schoolSlug && canView),
   })
   const promotionQuery = useQuery({
     queryKey: ['school', 'promotions', schoolSlug, 'summary'],
@@ -104,7 +106,7 @@ export function StudentsPage() {
     return () => window.clearTimeout(timer)
   }, [draft, q, params, setParams])
 
-  if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />
+  if (!canView) return <Navigate to={schoolPath('/dashboard')} replace />
 
   function setPage(next: number) {
     const updated = new URLSearchParams(params)
@@ -143,15 +145,19 @@ export function StudentsPage() {
             aria-label="Search students"
             className="w-56"
           />
-          <Button type="button" variant="outline" asChild>
-            <Link to={schoolPath('/students/promotions')}>Promotions</Link>
-          </Button>
-          <Button type="button" onClick={() => setCreating(true)}>
-            Add Student
-          </Button>
+          {canManage ? (
+            <>
+              <Button type="button" variant="outline" asChild>
+                <Link to={schoolPath('/students/promotions')}>Promotions</Link>
+              </Button>
+              <Button type="button" onClick={() => setCreating(true)}>
+                Add Student
+              </Button>
+            </>
+          ) : null}
         </div>
       </div>
-      {promotionQuery.data?.needs_next_year || (promotionQuery.data?.pending ?? 0) > 0 ? (
+      {canManage && (promotionQuery.data?.needs_next_year || (promotionQuery.data?.pending ?? 0) > 0) ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-primary/10 px-4 py-3">
           <p className="text-sm">
             {promotionQuery.data?.needs_next_year
@@ -194,12 +200,14 @@ export function StudentsPage() {
               onClick={() => setClassFilter(item.class_id, false)}
             />
           ))}
-          <ClassChip
-            label={`Not placed (${summary.unplaced})`}
-            active={unplaced}
-            disabled={summary.unplaced === 0}
-            onClick={() => setClassFilter('', true)}
-          />
+          {canManage ? (
+            <ClassChip
+              label={`Not placed (${summary.unplaced})`}
+              active={unplaced}
+              disabled={summary.unplaced === 0}
+              onClick={() => setClassFilter('', true)}
+            />
+          ) : null}
         </div>
       ) : null}
       {studentsQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
@@ -220,13 +228,19 @@ export function StudentsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Add student records</CardTitle>
-            <CardDescription>You don’t have any student records yet. Start by adding a student.</CardDescription>
+            <CardDescription>
+              {canManage
+                ? 'You don’t have any student records yet. Start by adding a student.'
+                : 'No students are placed in your classes yet.'}
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <Button type="button" onClick={() => setCreating(true)}>
-              Add Student
-            </Button>
-          </CardContent>
+          {canManage ? (
+            <CardContent>
+              <Button type="button" onClick={() => setCreating(true)}>
+                Add Student
+              </Button>
+            </CardContent>
+          ) : null}
         </Card>
       ) : null}
       {studentsQuery.data && !emptySchool ? (
@@ -276,7 +290,9 @@ export function StudentsPage() {
                           <DropdownMenuItem onSelect={() => navigate(schoolPath(`/students/${student.id}`))}>
                             View
                           </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => setEditing(student)}>Edit</DropdownMenuItem>
+                          {canManage ? (
+                            <DropdownMenuItem onSelect={() => setEditing(student)}>Edit</DropdownMenuItem>
+                          ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

@@ -19,12 +19,13 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
+import { canTeach } from '@/types/auth'
 
 export function ScoresPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canTeach(user?.role)
   const [params, setParams] = useSearchParams()
   const classId = params.get('class') ?? ''
   const termChoice = params.get('term') ?? ''
@@ -80,6 +81,9 @@ export function ScoresPage() {
             : 'Set a current academic year first.'}
         </p>
       </div>
+      {classes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No classes are assigned to you yet.</p>
+      ) : null}
       <div className="flex gap-2 overflow-x-auto pb-1">
         {classes.map((item) => {
           const count = counts.get(item.id) ?? 0

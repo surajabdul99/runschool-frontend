@@ -8,7 +8,16 @@ export interface User {
   phone_number: string | null
   role: Role
   is_active: boolean
+  class_ids: string[]
   created_at: string
+}
+
+export function canManageAcademics(role?: Role) {
+  return role === 'PROPRIETOR' || role === 'HEADMASTER'
+}
+
+export function canTeach(role?: Role) {
+  return canManageAcademics(role) || role === 'TEACHER'
 }
 
 export interface TokenResponse {

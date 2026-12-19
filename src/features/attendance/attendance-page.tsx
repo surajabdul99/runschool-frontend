@@ -20,12 +20,13 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
+import { canTeach } from '@/types/auth'
 
 export function AttendancePage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canTeach(user?.role)
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'history' ? 'history' : 'mark'
   const classId = params.get('class') ?? ''

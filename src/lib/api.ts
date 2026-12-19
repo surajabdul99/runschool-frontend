@@ -65,6 +65,7 @@ export interface StaffInput {
   password: string
   role: StaffRole
   phone_number: string | null
+  class_ids: string[]
 }
 
 export async function fetchStaff(page: number, q = ''): Promise<Page<User>> {
@@ -89,6 +90,7 @@ export interface StaffUpdate {
   full_name: string
   role: StaffRole
   phone_number: string | null
+  class_ids: string[]
   password?: string
 }
 

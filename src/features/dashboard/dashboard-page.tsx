@@ -17,12 +17,14 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
+import { canManageAcademics as isAcademicManager, canTeach } from '@/types/auth'
 
 export function DashboardPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManageAcademics = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManageAcademics = isAcademicManager(user?.role)
+  const canTeachStudents = canTeach(user?.role)
   const canReadFees = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
   const schoolQuery = useQuery({
     queryKey: ['school', 'current', schoolSlug],
@@ -32,12 +34,12 @@ export function DashboardPage() {
   const academicsQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug],
     queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug && canManageAcademics),
+    enabled: Boolean(token && schoolSlug && canTeachStudents),
   })
   const summaryQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, 'summary'],
     queryFn: () => fetchStudentSummary(),
-    enabled: Boolean(token && schoolSlug && canManageAcademics),
+    enabled: Boolean(token && schoolSlug && canTeachStudents),
   })
   const billsQuery = useQuery({
     queryKey: ['school', 'fees', 'bills', schoolSlug, 1],
@@ -53,18 +55,19 @@ export function DashboardPage() {
   const schemeQuery = useQuery({
     queryKey: ['school', 'scheme', schoolSlug, currentYear?.id],
     queryFn: () => fetchScheme(currentYear?.id ?? ''),
-    enabled: Boolean(token && currentYear?.id && canManageAcademics),
+    enabled: Boolean(token && currentYear?.id && canTeachStudents),
   })
   const today = todayIso()
   const attendanceQuery = useQuery({
     queryKey: ['school', 'attendance', 'summary', schoolSlug, today],
     queryFn: () => fetchAttendanceSummary(today),
-    enabled: Boolean(token && schoolSlug && canManageAcademics && currentYear),
+    enabled: Boolean(token && schoolSlug && canTeachStudents && currentYear),
   })
   const school = schoolQuery.data
   const currentTerm = yearQuery.data?.terms.find((term) => term.is_current)
   const nextSteps = nextStepLinks({
     canManageAcademics,
+    canTeachStudents,
     canReadFees,
     hasYear: Boolean(currentYear),
     pupilCount: summaryQuery.data?.total,
@@ -74,12 +77,14 @@ export function DashboardPage() {
     unmarkedToday: attendanceQuery.data?.unmarked,
   })
   const shortcuts = [
-    ...(canManageAcademics
+    ...(canTeachStudents
       ? [
           { to: schoolPath('/students'), label: 'Students', hint: 'Find a student and open the record' },
           { to: schoolPath('/attendance'), label: 'Student attendance', hint: 'Mark today’s roll for a class' },
           { to: schoolPath('/marks'), label: 'Score collection', hint: 'Enter marks for a class and subject' },
-          { to: schoolPath('/marks/tests'), label: 'Setup tests', hint: 'Set this year’s tests and weights' },
+          ...(canManageAcademics
+            ? [{ to: schoolPath('/marks/tests'), label: 'Setup tests', hint: 'Set this year’s tests and weights' }]
+            : []),
           { to: schoolPath('/marks/reports'), label: 'Reports', hint: 'Open a class and review report cards' },
         ]
       : []),
@@ -97,7 +102,9 @@ export function DashboardPage() {
             ? `${currentYear.name}${currentTerm ? ` · ${currentTerm.name} is current` : ''}`
             : canManageAcademics
               ? 'Set a current academic year before placing students, recording scores, or billing.'
-              : 'Fees for the current academic year.'}
+              : canTeachStudents
+                ? 'Your assigned classes for the current academic year.'
+                : 'Fees for the current academic year.'}
         </p>
       </div>
       {schoolQuery.isError ? (
@@ -114,7 +121,7 @@ export function DashboardPage() {
         </Card>
       ) : null}
       <StatGrid>
-        {canManageAcademics ? (
+        {canTeachStudents ? (
           <StatCard
             label="Students"
             value={summaryQuery.data ? summaryQuery.data.total : '—'}
@@ -128,14 +135,14 @@ export function DashboardPage() {
             to={schoolPath('/students?unplaced=1')}
           />
         ) : null}
-        {canManageAcademics ? (
+        {canTeachStudents ? (
           <StatCard
             label="Present today"
             value={attendanceQuery.data ? attendanceQuery.data.present : '—'}
             to={schoolPath('/attendance')}
           />
         ) : null}
-        {canManageAcademics ? (
+        {canTeachStudents ? (
           <StatCard
             label="Not marked today"
             value={attendanceQuery.data ? attendanceQuery.data.unmarked : '—'}
@@ -189,6 +196,7 @@ export function DashboardPage() {
 
 function nextStepLinks({
   canManageAcademics,
+  canTeachStudents,
   canReadFees,
   hasYear,
   pupilCount,
@@ -198,6 +206,7 @@ function nextStepLinks({
   unmarkedToday,
 }: {
   canManageAcademics: boolean
+  canTeachStudents: boolean
   canReadFees: boolean
   hasYear: boolean
   pupilCount: number | undefined
@@ -213,7 +222,7 @@ function nextStepLinks({
   if (canManageAcademics && pupilCount === 0) {
     steps.push({ to: schoolPath('/students'), label: 'Add the first student' })
   }
-  if (canManageAcademics && unmarkedToday !== undefined && unmarkedToday > 0) {
+  if (canTeachStudents && unmarkedToday !== undefined && unmarkedToday > 0) {
     steps.push({
       to: schoolPath('/attendance'),
       label: `${unmarkedToday} ${unmarkedToday === 1 ? 'student is' : 'students are'} not marked for today`,
@@ -231,7 +240,7 @@ function nextStepLinks({
       label: `Test weights add up to ${weightTotal}%. Setup tests needs 100%.`,
     })
   }
-  if (canManageAcademics && hasYear && weightTotal === 100) {
+  if (canTeachStudents && hasYear && weightTotal === 100) {
     steps.push({ to: schoolPath('/marks'), label: 'Record scores for the current term' })
     steps.push({ to: schoolPath('/marks/reports'), label: 'Review report cards for the current term' })
   }

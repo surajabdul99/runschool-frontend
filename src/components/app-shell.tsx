@@ -7,41 +7,51 @@ import { useViewingYear } from '@/hooks/use-viewing-year'
 import { queryClient } from '@/lib/query-client'
 import { schoolPath, usesPathTenant } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { ROLE_LABELS } from '@/types/auth'
+import { canManageAcademics, canTeach, ROLE_LABELS } from '@/types/auth'
 
 export function AppShell() {
   const user = useAuthStore((state) => state.user)
   const clearSession = useAuthStore((state) => state.clearSession)
-  const canManageAcademics = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canManageAcademics(user?.role)
+  const canTeachStudents = canTeach(user?.role)
   const canReadFees = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
   const { years, yearId, currentYear, setYearId } = useViewingYear()
   const location = useLocation()
   const showYearFilter = usesYearFilter(location.pathname)
   const links: readonly DashboardNavLink[] = [
     { to: schoolPath('/dashboard'), label: 'Dashboard', icon: LayoutDashboard, end: true },
-    ...(canManageAcademics
+    ...(canManage
+      ? [{ to: schoolPath('/academics'), label: 'Academics', icon: GraduationCap }]
+      : []),
+    ...(canTeachStudents
       ? [
-          { to: schoolPath('/academics'), label: 'Academics', icon: GraduationCap },
-          {
-            to: schoolPath('/students'),
-            label: 'Students',
-            icon: UserRound,
-            children: [
-              { to: schoolPath('/students'), label: 'Students', end: true },
-              { to: schoolPath('/students/promotions'), label: 'Promotions', end: true },
-            ],
-          },
+          canManage
+            ? {
+                to: schoolPath('/students'),
+                label: 'Students',
+                icon: UserRound,
+                children: [
+                  { to: schoolPath('/students'), label: 'Students', end: true },
+                  { to: schoolPath('/students/promotions'), label: 'Promotions', end: true },
+                ],
+              }
+            : { to: schoolPath('/students'), label: 'Students', icon: UserRound },
           { to: schoolPath('/attendance'), label: 'Attendance', icon: CalendarCheck },
           {
-            to: schoolPath('/marks/tests'),
+            to: canManage ? schoolPath('/marks/tests') : schoolPath('/marks'),
             label: 'Scores',
             icon: ClipboardList,
-            children: [
-              { to: schoolPath('/marks/tests'), label: 'Academic tests', end: true },
-              { to: schoolPath('/marks'), label: 'Record scores', end: true },
-              { to: schoolPath('/marks/reports'), label: 'Reports', end: true },
-              { to: schoolPath('/marks/report-card'), label: 'Report card', end: true },
-            ],
+            children: canManage
+              ? [
+                  { to: schoolPath('/marks/tests'), label: 'Academic tests', end: true },
+                  { to: schoolPath('/marks'), label: 'Record scores', end: true },
+                  { to: schoolPath('/marks/reports'), label: 'Reports', end: true },
+                  { to: schoolPath('/marks/report-card'), label: 'Report card', end: true },
+                ]
+              : [
+                  { to: schoolPath('/marks'), label: 'Record scores', end: true },
+                  { to: schoolPath('/marks/reports'), label: 'Reports', end: true },
+                ],
           },
         ]
       : []),

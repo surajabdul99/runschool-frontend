@@ -41,6 +41,7 @@ import { ReportCardSection } from '@/features/marks/report-card'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
+import { canManageAcademics, canTeach } from '@/types/auth'
 
 import { formatDate } from '../academics/dates'
 import { formatCedis } from '../fees/money'
@@ -84,14 +85,15 @@ export function StudentDetailPage() {
   const schoolSlug = resolveSchoolSlug()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canManageAcademics(user?.role)
+  const canView = canTeach(user?.role)
   const canReadFees = user?.role === 'PROPRIETOR'
   const tab = params.get('tab') ?? 'personal'
   const { yearId, isCurrentYear } = useViewingYear()
   const studentQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, studentId, yearId],
     queryFn: () => fetchStudent(studentId, yearId),
-    enabled: Boolean(token && schoolSlug && studentId && canManage),
+    enabled: Boolean(token && schoolSlug && studentId && canView),
   })
   const queryClient = useQueryClient()
   const deleteMutation = useMutation({
@@ -102,7 +104,7 @@ export function StudentDetailPage() {
     },
   })
 
-  if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />
+  if (!canView) return <Navigate to={schoolPath('/dashboard')} replace />
 
   const detail = studentQuery.data
   const student = detail?.student
@@ -161,23 +163,25 @@ export function StudentDetailPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 print:hidden">
-              <Button type="button" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="icon" aria-label="More student actions">
-                    <Ellipsis />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+            {canManage ? (
+              <div className="flex items-center gap-2 print:hidden">
+                <Button type="button" onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="outline" size="icon" aria-label="More student actions">
+                      <Ellipsis />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : null}
           </div>
           <div className="flex gap-1 overflow-x-auto border-b print:hidden">
             {tabs.map((item) => (
@@ -223,12 +227,14 @@ export function StudentDetailPage() {
                 classId={detail.enrollment?.class_id ?? ''}
                 sectionId={detail.enrollment?.section_id ?? ''}
                 placed={detail.enrollment !== null}
-                canEdit={isCurrentYear}
+                canEdit={canManage && isCurrentYear}
                 yearName={detail.enrollment?.year_name ?? ''}
               />
             </div>
           ) : null}
-          {activeTab === 'guardian' ? <GuardiansCard studentId={student.id} guardians={detail.guardians} /> : null}
+          {activeTab === 'guardian' ? (
+            <GuardiansCard studentId={student.id} guardians={detail.guardians} canEdit={canManage} />
+          ) : null}
           {activeTab === 'fees' && canReadFees ? <StudentFees studentId={student.id} /> : null}
           {activeTab === 'records' ? (
             <ReportCardSection studentId={student.id} initialTermId={params.get('term') ?? ''} />
@@ -323,7 +329,15 @@ function StudentFees({ studentId }: { studentId: string }) {
   )
 }
 
-function GuardiansCard({ studentId, guardians }: { studentId: string; guardians: Guardian[] }) {
+function GuardiansCard({
+  studentId,
+  guardians,
+  canEdit,
+}: {
+  studentId: string
+  guardians: Guardian[]
+  canEdit: boolean
+}) {
   const [creating, setCreating] = useState(false)
 
   return (
@@ -331,11 +345,13 @@ function GuardiansCard({ studentId, guardians }: { studentId: string; guardians:
       <CardHeader>
         <CardTitle>Guardians</CardTitle>
         <CardDescription>The primary phone is the one used later for fees.</CardDescription>
-        <CardAction>
-          <Button type="button" onClick={() => setCreating(true)}>
-            New guardian
-          </Button>
-        </CardAction>
+        {canEdit ? (
+          <CardAction>
+            <Button type="button" onClick={() => setCreating(true)}>
+              New guardian
+            </Button>
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {guardians.length === 0 ? <p className="text-sm text-muted-foreground">No guardian yet.</p> : null}
@@ -353,7 +369,9 @@ function GuardiansCard({ studentId, guardians }: { studentId: string; guardians:
                 {relationshipLabels[guardian.relationship]} · {guardian.phone_number}
               </p>
             </div>
-            <GuardianActions studentId={studentId} guardians={guardians} guardian={guardian} />
+            {canEdit ? (
+              <GuardianActions studentId={studentId} guardians={guardians} guardian={guardian} />
+            ) : null}
           </div>
         ))}
       </CardContent>

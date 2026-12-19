@@ -34,11 +34,13 @@ import { formatWhen } from '@/features/platform/format'
 import {
   createStaff,
   deleteStaff,
+  fetchAcademics,
   fetchStaff,
   getErrorMessage,
   setStaffActive,
   STAFF_PAGE_SIZE,
   updateStaff,
+  type AcademicClass,
   type StaffRole,
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
@@ -60,6 +62,7 @@ const staffFields = {
   email: z.email('Enter a valid email'),
   phoneNumber,
   role: z.enum(staffRoles, { error: 'Choose a role' }),
+  classIds: z.array(z.string()),
 }
 
 const createStaffSchema = z.object({
@@ -86,6 +89,7 @@ function staffFormValues(member?: User): EditStaffValues {
     email: member?.email ?? '',
     phoneNumber: member?.phone_number ?? '',
     role: member && staffRoles.includes(member.role as StaffRole) ? (member.role as StaffRole) : 'TEACHER',
+    classIds: member?.class_ids ?? [],
     password: '',
   }
 }
@@ -235,9 +239,14 @@ function CreateStaffDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
+  const schoolSlug = resolveSchoolSlug()
+  const academicsQuery = useQuery({
+    queryKey: ['school', 'academics', schoolSlug],
+    queryFn: fetchAcademics,
+  })
   const form = useForm<CreateStaffValues>({
     resolver: zodResolver(createStaffSchema),
-    defaultValues: { fullName: '', email: '', phoneNumber: '', role: 'TEACHER', password: '' },
+    defaultValues: { fullName: '', email: '', phoneNumber: '', role: 'TEACHER', classIds: [], password: '' },
   })
   const mutation = useMutation({
     mutationFn: createStaff,
@@ -274,11 +283,17 @@ function CreateStaffDialog({
             email: values.email.trim().toLowerCase(),
             phone_number: compactPhone(values.phoneNumber),
             role: values.role,
+            class_ids: values.role === 'TEACHER' ? values.classIds : [],
             password: values.password,
           })
         })}
       >
-        <StaffFields form={form} idPrefix="create-staff" passwordLabel="Password" />
+        <StaffFields
+          form={form}
+          idPrefix="create-staff"
+          passwordLabel="Password"
+          classes={academicsQuery.data?.classes ?? []}
+        />
       </form>
     </AppDialog>
   )
@@ -294,6 +309,11 @@ function EditStaffDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
+  const schoolSlug = resolveSchoolSlug()
+  const academicsQuery = useQuery({
+    queryKey: ['school', 'academics', schoolSlug],
+    queryFn: fetchAcademics,
+  })
   const form = useForm<EditStaffValues>({
     resolver: zodResolver(editStaffSchema),
     defaultValues: staffFormValues(member),
@@ -306,6 +326,7 @@ function EditStaffDialog({
         email: values.email.trim().toLowerCase(),
         phone_number: compactPhone(values.phoneNumber),
         role: values.role,
+        class_ids: values.role === 'TEACHER' ? values.classIds : [],
         ...(password ? { password } : {}),
       })
     },
@@ -340,7 +361,12 @@ function EditStaffDialog({
         className="flex flex-col gap-4"
         onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
       >
-        <StaffFields form={form} idPrefix={`edit-staff-${member.id}`} passwordLabel="New password" />
+        <StaffFields
+          form={form}
+          idPrefix={`edit-staff-${member.id}`}
+          passwordLabel="New password"
+          classes={academicsQuery.data?.classes ?? []}
+        />
       </form>
     </AppDialog>
   )
@@ -350,11 +376,15 @@ function StaffFields({
   form,
   idPrefix,
   passwordLabel,
+  classes,
 }: {
   form: UseFormReturn<StaffFormValues>
   idPrefix: string
   passwordLabel: string
+  classes: AcademicClass[]
 }) {
+  const role = form.watch('role')
+  const classIds = form.watch('classIds')
   return (
     <>
       <Field label="Name" htmlFor={`${idPrefix}-name`} error={form.formState.errors.fullName?.message}>
@@ -371,12 +401,41 @@ function StaffFields({
           id={`${idPrefix}-role`}
           value={form.watch('role')}
           invalid={Boolean(form.formState.errors.role)}
-          onValueChange={(value) =>
+          onValueChange={(value) => {
             form.setValue('role', value as StaffRole, { shouldDirty: true, shouldValidate: true })
-          }
+            if (value !== 'TEACHER') form.setValue('classIds', [], { shouldDirty: true })
+          }}
           options={staffRoles.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
         />
       </Field>
+      {role === 'TEACHER' ? (
+        <Field label="Classes" htmlFor={`${idPrefix}-classes`}>
+          <div id={`${idPrefix}-classes`} className="flex flex-col gap-2 rounded-md border px-3 py-2">
+            {classes.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Add classes before assigning a teacher.</p>
+            ) : (
+              classes.map((item) => {
+                const checked = classIds.includes(item.id)
+                return (
+                  <label key={item.id} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => {
+                        const next = checked
+                          ? classIds.filter((id) => id !== item.id)
+                          : [...classIds, item.id]
+                        form.setValue('classIds', next, { shouldDirty: true })
+                      }}
+                    />
+                    {item.name}
+                  </label>
+                )
+              })
+            )}
+          </div>
+        </Field>
+      ) : null}
       <Field
         label={passwordLabel}
         htmlFor={`${idPrefix}-password`}

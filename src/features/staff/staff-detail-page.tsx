@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatWhen } from '@/features/platform/format'
-import { fetchStaffMember, getErrorMessage } from '@/lib/api'
+import { fetchAcademics, fetchStaffMember, getErrorMessage } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 import { ROLE_LABELS } from '@/types/auth'
@@ -23,7 +23,15 @@ export function StaffDetailPage() {
     queryFn: () => fetchStaffMember(staffId),
     enabled: Boolean(token && schoolSlug && staffId && user?.role === 'PROPRIETOR'),
   })
+  const academicsQuery = useQuery({
+    queryKey: ['school', 'academics', schoolSlug],
+    queryFn: fetchAcademics,
+    enabled: Boolean(token && schoolSlug && user?.role === 'PROPRIETOR'),
+  })
   const member = staffQuery.data
+  const classNames = (academicsQuery.data?.classes ?? [])
+    .filter((item) => member?.class_ids.includes(item.id))
+    .map((item) => item.name)
 
   if (user?.role !== 'PROPRIETOR') return <Navigate to={schoolPath('/dashboard')} replace />
 
@@ -78,6 +86,9 @@ export function StaffDetailPage() {
             <Detail label="Phone" value={member.phone_number ?? '—'} />
             <Detail label="Role" value={ROLE_LABELS[member.role]} />
             <Detail label="Added" value={formatWhen(member.created_at)} />
+            {member.role === 'TEACHER' ? (
+              <Detail label="Classes" value={classNames.length ? classNames.join(', ') : 'None assigned'} />
+            ) : null}
           </section>
         </>
       ) : null}

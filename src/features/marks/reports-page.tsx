@@ -20,6 +20,7 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
+import { canTeach } from '@/types/auth'
 
 const statusLabels = {
   no_records: 'No records',
@@ -32,7 +33,7 @@ export function ReportsPage() {
   const token = useAuthStore((state) => state.token)
   const navigate = useNavigate()
   const schoolSlug = resolveSchoolSlug()
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canTeach(user?.role)
   const [params, setParams] = useSearchParams()
   const classId = params.get('class') ?? ''
   const termChoice = params.get('term') ?? ''
