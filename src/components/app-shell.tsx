@@ -37,6 +37,7 @@ export function AppShell() {
               { to: schoolPath('/marks/tests'), label: 'Academic tests', end: true },
               { to: schoolPath('/marks'), label: 'Record scores', end: true },
               { to: schoolPath('/marks/reports'), label: 'Reports', end: true },
+              { to: schoolPath('/marks/report-card'), label: 'Report card', end: true },
             ],
           },
         ]

@@ -287,6 +287,7 @@ function RollEditor({
                       />
                       <ClassChip
                         label="Absent"
+                        tone="danger"
                         active={drafts[item.student_id] === 'ABSENT'}
                         onClick={() =>
                           setDrafts((current) => ({ ...current, [item.student_id]: 'ABSENT' }))
@@ -374,7 +375,12 @@ function AttendanceHistory({
       <div className="flex gap-2">
         <ClassChip label="All marks" active={!mark} onClick={() => onMark('')} />
         <ClassChip label="Present" active={mark === 'PRESENT'} onClick={() => onMark('PRESENT')} />
-        <ClassChip label="Absent" active={mark === 'ABSENT'} onClick={() => onMark('ABSENT')} />
+        <ClassChip
+          label="Absent"
+          tone="danger"
+          active={mark === 'ABSENT'}
+          onClick={() => onMark('ABSENT')}
+        />
       </div>
       {historyQuery.isError ? (
         <p className="text-sm text-destructive" role="alert">
@@ -409,7 +415,7 @@ function AttendanceHistory({
                     <TableCell className="font-medium">{item.full_name}</TableCell>
                     <TableCell>{item.class_name}</TableCell>
                     <TableCell>
-                      <Badge variant={item.mark === 'PRESENT' ? 'secondary' : 'outline'}>
+                      <Badge variant={item.mark === 'PRESENT' ? 'secondary' : 'destructive'}>
                         {item.mark === 'PRESENT' ? 'Present' : 'Absent'}
                       </Badge>
                     </TableCell>

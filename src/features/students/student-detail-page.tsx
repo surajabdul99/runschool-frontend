@@ -141,7 +141,7 @@ export function StudentDetailPage() {
       ) : null}
       {student && detail ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-4 py-3 print:hidden">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground">
                 {student.first_name.slice(0, 1)}

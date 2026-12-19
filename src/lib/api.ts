@@ -635,8 +635,11 @@ export interface ScoreSheet {
 
 export interface ReportCard {
   student_id: string
+  first_name: string
+  last_name: string
   full_name: string
   admission_number: string
+  guardian_name: string | null
   term_id: string
   term_name: string
   year_name: string
@@ -648,6 +651,17 @@ export interface ReportCard {
     total: number | null
     components: { name: string; weight: number; max_score: number; points: number | null }[]
   }[]
+}
+
+export interface ReportCardTemplate {
+  school_name: string
+  address: string
+  location: string
+  email: string
+  phone_number: string
+  logo: string
+  additional_columns: string[]
+  additional_sections: string[]
 }
 
 export async function fetchSubjects(): Promise<SchoolSubject[]> {
@@ -736,6 +750,16 @@ export async function fetchReportCard(studentId: string, termId: string): Promis
   return data
 }
 
+export async function fetchReportCardTemplate(): Promise<ReportCardTemplate> {
+  const { data } = await api.get<ReportCardTemplate>('/marks/report-card-template')
+  return data
+}
+
+export async function saveReportCardTemplate(input: ReportCardTemplate): Promise<ReportCardTemplate> {
+  const { data } = await api.put<ReportCardTemplate>('/marks/report-card-template', input)
+  return data
+}
+
 export interface ReportListItem {
   student_id: string
   admission_number: string
@@ -762,6 +786,49 @@ export async function fetchClassReports(classId: string, termId: string, q = '')
     params: { class_id: classId, term_id: termId, q: q || undefined },
   })
   return data
+}
+
+export async function downloadStudentReportPdf(studentId: string, termId: string): Promise<void> {
+  await downloadPdf(`/marks/report-cards/${studentId}/pdf`, { term_id: termId }, 'report-card.pdf')
+}
+
+export async function downloadClassReportPdf(classId: string, termId: string): Promise<void> {
+  await downloadPdf('/marks/reports/pdf', { class_id: classId, term_id: termId }, 'class-reports.pdf')
+}
+
+async function downloadPdf(
+  path: string,
+  params: Record<string, string>,
+  fallbackName: string,
+): Promise<void> {
+  const response = await api.get<Blob>(path, { params, responseType: 'blob' })
+  const filename = filenameFromDisposition(response.headers['content-disposition']) ?? fallbackName
+  const url = URL.createObjectURL(response.data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+function filenameFromDisposition(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const match = /filename="([^"]+)"/.exec(value)
+  return match?.[1] ?? null
+}
+
+export async function getDownloadErrorMessage(error: unknown): Promise<string> {
+  if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+    try {
+      const body = JSON.parse(await error.response.data.text()) as ApiErrorBody
+      const detail = body.errors?.[0]?.message
+      if (detail) return detail
+      return body.message ?? 'Something went wrong. Try again.'
+    } catch {
+      return 'Something went wrong. Try again.'
+    }
+  }
+  return getErrorMessage(error)
 }
 
 export type AttendanceMark = 'PRESENT' | 'ABSENT'

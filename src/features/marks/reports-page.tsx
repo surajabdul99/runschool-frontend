@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 
+import { AppDialog } from '@/components/app-dialog'
 import { ClassChip } from '@/components/class-chip'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
+  downloadClassReportPdf,
   fetchAcademicYear,
   fetchAcademics,
   fetchClassReports,
   fetchScheme,
   fetchStudentSummary,
+  getDownloadErrorMessage,
   getErrorMessage,
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
@@ -34,6 +38,8 @@ export function ReportsPage() {
   const termChoice = params.get('term') ?? ''
   const q = params.get('q') ?? ''
   const [draft, setDraft] = useState(q)
+  const [downloadOpen, setDownloadOpen] = useState(false)
+  const [downloadError, setDownloadError] = useState('')
   const academicsQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug],
     queryFn: fetchAcademics,
@@ -63,6 +69,21 @@ export function ReportsPage() {
     queryFn: () => fetchClassReports(classId, termId, q),
     enabled: Boolean(token && classId && termId),
   })
+  const classReportsQuery = useQuery({
+    queryKey: ['school', 'reports', schoolSlug, classId, termId, ''],
+    queryFn: () => fetchClassReports(classId, termId),
+    enabled: Boolean(token && classId && termId),
+  })
+  const downloadMutation = useMutation({
+    mutationFn: () => downloadClassReportPdf(classId, termId),
+    onSuccess: () => {
+      setDownloadOpen(false)
+      setDownloadError('')
+    },
+    onError: async (error) => {
+      setDownloadError(await getDownloadErrorMessage(error))
+    },
+  })
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -87,6 +108,9 @@ export function ReportsPage() {
   const counts = new Map((summaryQuery.data?.classes ?? []).map((item) => [item.class_id, item.count]))
   const reports = reportsQuery.data
   const schemeReady = schemeQuery.data ? schemeQuery.data.weight_total === 100 : true
+  const classItems = classReportsQuery.data?.items ?? []
+  const completeCount = classItems.filter((item) => item.status === 'complete').length
+  const incompleteCount = classItems.length - completeCount
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -99,13 +123,18 @@ export function ReportsPage() {
               : 'Set a current academic year first.'}
           </p>
         </div>
-        <Input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Search students"
-          aria-label="Search students"
-          className="w-56"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" asChild>
+            <Link to={schoolPath('/marks/report-card')}>Report card setup</Link>
+          </Button>
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Search students"
+            aria-label="Search students"
+            className="w-56"
+          />
+        </div>
       </div>
       {schemeReady ? null : (
         <p className="text-sm text-muted-foreground">
@@ -130,15 +159,27 @@ export function ReportsPage() {
         })}
       </div>
       {classId ? (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {(yearQuery.data?.terms ?? []).map((term) => (
-            <ClassChip
-              key={term.id}
-              label={term.is_locked ? `${term.name} · Locked` : term.name}
-              active={termId === term.id}
-              onClick={() => setReportParam('term', term.id)}
-            />
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {(yearQuery.data?.terms ?? []).map((term) => (
+              <ClassChip
+                key={term.id}
+                label={term.is_locked ? `${term.name} · Locked` : term.name}
+                active={termId === term.id}
+                onClick={() => setReportParam('term', term.id)}
+              />
+            ))}
+          </div>
+          <Button
+            type="button"
+            disabled={!reports || reports.items.length === 0}
+            onClick={() => {
+              setDownloadError('')
+              setDownloadOpen(true)
+            }}
+          >
+            Download class reports
+          </Button>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">Choose a class to see its reports.</p>
@@ -200,6 +241,35 @@ export function ReportsPage() {
           </Table>
         </div>
       ) : null}
+      <AppDialog
+        open={downloadOpen}
+        onOpenChange={setDownloadOpen}
+        title="Download report"
+        description="Complete report cards are included in one PDF, one page per student."
+        actionLabel="Download"
+        pending={downloadMutation.isPending}
+        pendingLabel="Downloading…"
+        error={
+          downloadError
+          || (completeCount === 0 ? 'No complete report cards for this class and term.' : undefined)
+        }
+        onAction={() => {
+          if (completeCount === 0) return
+          downloadMutation.mutate()
+        }}
+      >
+        <div className="flex flex-col gap-2 rounded-lg bg-primary/10 px-3 py-3 text-sm">
+          <p>
+            <span className="font-medium">Completed reports:</span> {completeCount}
+          </p>
+          <p>
+            <span className="font-medium">Incomplete reports:</span> {incompleteCount}
+            {incompleteCount > 0
+              ? '. Incomplete cards are left out of the class PDF. Finish score entry, or download a student card from Records.'
+              : ''}
+          </p>
+        </div>
+      </AppDialog>
     </div>
   )
 }

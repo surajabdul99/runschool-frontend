@@ -135,7 +135,7 @@ export function DashboardShell({
           )}
           <AccountMenu name={name} email={email} onSignOut={onSignOut} />
         </header>
-        <main className="flex-1 px-4 py-4">
+        <main className="flex-1 px-4 py-4 print:p-0">
           <Outlet />
         </main>
       </div>
