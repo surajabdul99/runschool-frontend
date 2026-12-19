@@ -56,9 +56,18 @@ export function AppShell() {
                 children: [
                   { to: schoolPath('/fees'), label: 'Fee setup', end: true },
                   { to: schoolPath('/fees/bills'), label: 'Fee Billing' },
+                  { to: schoolPath('/fees/transactions'), label: 'Fee transactions' },
                 ],
               }
-            : { to: schoolPath('/fees'), label: 'Fees', icon: Wallet },
+            : {
+                to: schoolPath('/fees/bills'),
+                label: 'Fees',
+                icon: Wallet,
+                children: [
+                  { to: schoolPath('/fees/bills'), label: 'Fee Billing' },
+                  { to: schoolPath('/fees/transactions'), label: 'Fee transactions' },
+                ],
+              },
         ]
       : []),
     ...(user?.role === 'PROPRIETOR'
@@ -95,7 +104,13 @@ export function AppShell() {
 
 function usesYearFilter(pathname: string) {
   const path = schoolPagePath(pathname)
-  if (path === '/students' || path === '/attendance' || path === '/fees' || path === '/fees/bills') {
+  if (
+    path === '/students' ||
+    path === '/attendance' ||
+    path === '/fees' ||
+    path === '/fees/bills' ||
+    path === '/fees/transactions'
+  ) {
     return true
   }
   if (path.startsWith('/students/') && path !== '/students/promotions') return true

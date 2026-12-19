@@ -576,7 +576,34 @@ export interface GenerateBillsResult {
   skipped: number
 }
 
+export interface TransactionItem {
+  id: string
+  bill_id: string
+  student_id: string
+  student_name: string
+  admission_number: string
+  class_id: string | null
+  placement: string | null
+  fee_name: string
+  amount: number
+  method: PaymentMethod
+  paid_on: string
+  note: string
+}
+
+export interface TransactionsScreen {
+  year_name: string | null
+  collected: number
+  classes: { class_id: string; name: string; count: number }[]
+  fee_names: string[]
+  items: TransactionItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
 export const BILL_PAGE_SIZE = 10
+export const TRANSACTION_PAGE_SIZE = 10
 
 export async function fetchFees(yearId = ''): Promise<FeesScreen> {
   const { data } = await api.get<FeesScreen>('/fees', {
@@ -623,6 +650,32 @@ export async function fetchBills(
       q: q || undefined,
       class_id: classId || undefined,
       status: status || undefined,
+      year_id: yearId || undefined,
+    },
+  })
+  return data
+}
+
+export async function fetchTransactions(
+  page: number,
+  q = '',
+  classId = '',
+  feeName = '',
+  method = '',
+  dateFrom = '',
+  dateTo = '',
+  yearId = '',
+): Promise<TransactionsScreen> {
+  const { data } = await api.get<TransactionsScreen>('/fees/transactions', {
+    params: {
+      page,
+      page_size: TRANSACTION_PAGE_SIZE,
+      q: q || undefined,
+      class_id: classId || undefined,
+      fee_name: feeName || undefined,
+      method: method || undefined,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
       year_id: yearId || undefined,
     },
   })
