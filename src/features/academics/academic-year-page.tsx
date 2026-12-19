@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   fetchAcademicYear,
   fetchAcademics,
@@ -84,13 +85,13 @@ export function AcademicYearPage() {
       ) : null}
       {year && detail ? (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-4 py-3">
             <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl leading-tight font-[560] tracking-tight">{year.name}</h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-lg font-[560] tracking-tight">{year.name}</h1>
                 {year.is_current ? <Badge variant="secondary">Current</Badge> : null}
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">{formatRange(year.starts_on, year.ends_on)}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{formatRange(year.starts_on, year.ends_on)}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               {year.is_current ? null : (
@@ -104,7 +105,7 @@ export function AcademicYearPage() {
                 </Button>
               )}
               <Button type="button" onClick={() => setEditing(true)}>
-                Edit year
+                Edit
               </Button>
             </div>
           </div>
@@ -114,19 +115,15 @@ export function AcademicYearPage() {
             </p>
           ) : null}
           <TermsSection year={year} terms={detail.terms} />
-          <Card>
-            <CardHeader>
-              <CardTitle>Academic tests</CardTitle>
-              <CardDescription>
-                This year’s tests, weights, and maximum scores are set under Scores.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild variant="outline">
-                <Link to={schoolPath('/marks/tests')}>Open academic tests</Link>
-              </Button>
-            </CardContent>
-          </Card>
+          <Link
+            to={schoolPath('/marks/tests')}
+            className="rounded-xl border px-4 py-4 transition-colors hover:bg-muted"
+          >
+            <p className="font-medium">Setup tests</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              This year’s tests, weights, and maximum scores.
+            </p>
+          </Link>
           <YearDialog
             year={year}
             years={academicsQuery.data?.years ?? [year]}
@@ -153,65 +150,79 @@ function TermsSection({ year, terms }: { year: AcademicYear; terms: AcademicTerm
   })
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Terms</CardTitle>
-        <CardDescription>
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-sm font-medium">Terms</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Dates must sit inside {formatRange(year.starts_on, year.ends_on)}, in term order, without overlapping.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {currentMutation.isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {getErrorMessage(currentMutation.error)}
-          </p>
-        ) : null}
-        {lockMutation.isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {getErrorMessage(lockMutation.error)}
-          </p>
-        ) : null}
-        {terms.map((term) => (
-          <div
-            key={term.id}
-            className="flex flex-col gap-3 border-b pb-4 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-medium">{term.name}</p>
-                {term.is_current ? <Badge variant="secondary">Current</Badge> : null}
-                {term.is_locked ? <Badge variant="outline">Locked</Badge> : null}
-              </div>
-              <p className="mt-1 text-sm text-muted-foreground">{formatRange(term.starts_on, term.ends_on)}</p>
-            </div>
-            <div className="flex gap-2">
-              {term.is_current ? null : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={currentMutation.isPending || !term.starts_on || !term.ends_on}
-                  onClick={() => currentMutation.mutate(term.id)}
-                >
-                  {currentMutation.isPending && currentMutation.variables === term.id ? 'Working…' : 'Make current'}
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={lockMutation.isPending}
-                onClick={() => lockMutation.mutate({ termId: term.id, locked: !term.is_locked })}
-              >
-                {term.is_locked ? 'Unlock' : 'Lock term'}
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => setEditing(term)}>
-                Edit dates
-              </Button>
-            </div>
-          </div>
-        ))}
-      </CardContent>
+        </p>
+      </div>
+      {currentMutation.isError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {getErrorMessage(currentMutation.error)}
+        </p>
+      ) : null}
+      {lockMutation.isError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {getErrorMessage(lockMutation.error)}
+        </p>
+      ) : null}
+      <div className="overflow-hidden rounded-xl border">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/60 hover:bg-muted/60">
+              <TableHead>Term</TableHead>
+              <TableHead>Dates</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Action</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {terms.map((term) => (
+              <TableRow key={term.id}>
+                <TableCell className="font-medium">{term.name}</TableCell>
+                <TableCell>{formatRange(term.starts_on, term.ends_on)}</TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    {term.is_current ? <Badge variant="secondary">Current</Badge> : null}
+                    {term.is_locked ? <Badge variant="outline">Locked</Badge> : null}
+                    {!term.is_current && !term.is_locked ? (
+                      <span className="text-sm text-muted-foreground">Open</span>
+                    ) : null}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-2">
+                    {term.is_current ? null : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={currentMutation.isPending || !term.starts_on || !term.ends_on}
+                        onClick={() => currentMutation.mutate(term.id)}
+                      >
+                        {currentMutation.isPending && currentMutation.variables === term.id ? 'Working…' : 'Make current'}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={lockMutation.isPending}
+                      onClick={() => lockMutation.mutate({ termId: term.id, locked: !term.is_locked })}
+                    >
+                      {term.is_locked ? 'Unlock' : 'Lock term'}
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setEditing(term)}>
+                      Edit dates
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
       <TermDialog
         year={year}
         terms={terms}
@@ -221,7 +232,7 @@ function TermsSection({ year, terms }: { year: AcademicYear; terms: AcademicTerm
           if (!open) setEditing(null)
         }}
       />
-    </Card>
+    </section>
   )
 }
 

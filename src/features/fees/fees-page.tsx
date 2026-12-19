@@ -8,10 +8,9 @@ import { z } from 'zod'
 import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
-import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import {
@@ -94,15 +93,17 @@ export function FeesPage() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <PageHeader
-        title="Fee Setup"
-        description="Name each fee and set this year’s amount. A class rate replaces the rate for every class."
-        action={
-          <Button type="button" variant="outline" asChild>
-            <Link to={schoolPath('/fees/bills')}>Fee Billing</Link>
-          </Button>
-        }
-      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl leading-tight font-[560] tracking-tight">Fee setup</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Name each fee and set this year’s amount. A class rate replaces the rate for every class.
+          </p>
+        </div>
+        <Button type="button" variant="outline" asChild>
+          <Link to={schoolPath('/fees/bills')}>Fees collection</Link>
+        </Button>
+      </div>
       {feesQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {feesQuery.isError ? (
         <Card>
@@ -132,25 +133,25 @@ function TypesCard({ types, canEdit }: { types: FeeType[]; canEdit: boolean }) {
   const [editing, setEditing] = useState<FeeType | null>(null)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Fee types</CardTitle>
-        <CardDescription>Names the school keeps from year to year.</CardDescription>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium">Fee types</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Names the school keeps from year to year.</p>
+        </div>
         {canEdit ? (
-          <CardAction>
-            <Button type="button" onClick={() => setCreating(true)}>
-              New fee type
-            </Button>
-          </CardAction>
+          <Button type="button" onClick={() => setCreating(true)}>
+            New fee type
+          </Button>
         ) : null}
-      </CardHeader>
-      <CardContent>
+      </div>
+      <div className="overflow-hidden rounded-xl border">
         <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow className="bg-muted/60 hover:bg-muted/60">
               <TableHead>Name</TableHead>
               <TableHead>Status</TableHead>
-              {canEdit ? <TableHead /> : null}
+              {canEdit ? <TableHead>Action</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -166,8 +167,8 @@ function TypesCard({ types, canEdit }: { types: FeeType[]; canEdit: boolean }) {
                   <TableCell className="font-medium">{feeType.name}</TableCell>
                   <TableCell>{feeType.is_active ? 'Active' : 'Inactive'}</TableCell>
                   {canEdit ? (
-                    <TableCell className="text-right">
-                      <Button type="button" variant="outline" onClick={() => setEditing(feeType)}>
+                    <TableCell>
+                      <Button type="button" variant="outline" size="sm" onClick={() => setEditing(feeType)}>
                         Edit
                       </Button>
                     </TableCell>
@@ -177,10 +178,10 @@ function TypesCard({ types, canEdit }: { types: FeeType[]; canEdit: boolean }) {
             )}
           </TableBody>
         </Table>
-      </CardContent>
+      </div>
       <TypeDialog feeType={null} open={creating} onOpenChange={setCreating} />
       <TypeDialog feeType={editing} open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} />
-    </Card>
+    </section>
   )
 }
 
@@ -272,29 +273,29 @@ function AmountsCard({
   })
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>This year's rates</CardTitle>
-        <CardDescription>
-          {yearName ? `Rates for ${yearName}.` : 'Set a current academic year before adding rates.'}
-        </CardDescription>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium">This year's rates</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {yearName ? `Rates for ${yearName}.` : 'Set a current academic year before adding rates.'}
+          </p>
+        </div>
         {canEdit && yearName ? (
-          <CardAction>
-            <Button type="button" onClick={() => setCreating(true)}>
-              New rate
-            </Button>
-          </CardAction>
+          <Button type="button" onClick={() => setCreating(true)}>
+            New rate
+          </Button>
         ) : null}
-      </CardHeader>
-      <CardContent>
+      </div>
+      <div className="overflow-hidden rounded-xl border">
         <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow className="bg-muted/60 hover:bg-muted/60">
               <TableHead>Fee</TableHead>
               <TableHead>Class</TableHead>
               <TableHead>Cadence</TableHead>
               <TableHead>Rate</TableHead>
-              {canEdit ? <TableHead /> : null}
+              {canEdit ? <TableHead>Action</TableHead> : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -314,12 +315,12 @@ function AmountsCard({
                   </TableCell>
                   <TableCell>{formatCedis(amount.amount)}</TableCell>
                   {canEdit ? (
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => setEditing(amount)}>
+                    <TableCell>
+                      <div className="flex gap-2">
+                        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(amount)}>
                           Edit
                         </Button>
-                        <Button type="button" variant="outline" onClick={() => setRemoving(amount)}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setRemoving(amount)}>
                           Delete
                         </Button>
                       </div>
@@ -330,7 +331,7 @@ function AmountsCard({
             )}
           </TableBody>
         </Table>
-      </CardContent>
+      </div>
       <AmountDialog
         amount={null}
         types={types}
@@ -354,7 +355,7 @@ function AmountsCard({
         onConfirm={() => removing && removeMutation.mutate(removing)}
         onOpenChange={(open) => !open && setRemoving(null)}
       />
-    </Card>
+    </section>
   )
 }
 

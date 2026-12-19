@@ -122,7 +122,7 @@ export function StudentDetailPage() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <Link to={schoolPath('/students')} className="text-sm text-muted-foreground hover:underline">
+      <Link to={schoolPath('/students')} className="text-sm text-muted-foreground hover:underline print:hidden">
         Students
       </Link>
       {studentQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
@@ -159,7 +159,7 @@ export function StudentDetailPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 print:hidden">
               <Button type="button" onClick={() => setEditing(true)}>
                 Edit
               </Button>
@@ -177,7 +177,7 @@ export function StudentDetailPage() {
               </DropdownMenu>
             </div>
           </div>
-          <div className="flex gap-1 overflow-x-auto border-b">
+          <div className="flex gap-1 overflow-x-auto border-b print:hidden">
             {tabs.map((item) => (
               <button
                 key={item.id}
@@ -226,12 +226,14 @@ export function StudentDetailPage() {
           ) : null}
           {activeTab === 'guardian' ? <GuardiansCard studentId={student.id} guardians={detail.guardians} /> : null}
           {activeTab === 'fees' && canReadFees ? <StudentFees studentId={student.id} /> : null}
-          {activeTab === 'records' ? <ReportCardSection studentId={student.id} /> : null}
+          {activeTab === 'records' ? (
+            <ReportCardSection studentId={student.id} initialTermId={params.get('term') ?? ''} />
+          ) : null}
           <StudentFormDialog student={student} open={editing} onOpenChange={setEditing} />
           <ConfirmDialog
             open={deleting}
             title={`Delete ${student.first_name} ${student.last_name}?`}
-            description="This removes the pupil, their guardians, and this year's class placement."
+            description="This removes the student, their guardians, and this year's class placement."
             confirmLabel="Delete"
             destructive
             pending={deleteMutation.isPending}
@@ -421,7 +423,7 @@ function GuardianActions({
       <ConfirmDialog
         open={deleting}
         title={`Delete ${guardian.full_name}?`}
-        description="This removes the guardian from the pupil."
+        description="This removes the guardian from the student."
         confirmLabel="Delete"
         destructive
         pending={deleteMutation.isPending}
@@ -573,7 +575,7 @@ function PlacementCard({
       <CardHeader>
         <CardTitle>Class this year</CardTitle>
         <CardDescription>
-          {currentYear ? `Placement for ${currentYear.name}.` : 'Set a current academic year before placing a pupil.'}
+          {currentYear ? `Placement for ${currentYear.name}.` : 'Set a current academic year before placing a student.'}
         </CardDescription>
       </CardHeader>
       <CardContent>

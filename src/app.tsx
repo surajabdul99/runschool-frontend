@@ -22,7 +22,9 @@ import { AcademicsPage } from '@/features/academics/academics-page'
 import { BillDetailPage } from '@/features/fees/bill-detail-page'
 import { BillsPage } from '@/features/fees/bills-page'
 import { FeesPage } from '@/features/fees/fees-page'
+import { AttendancePage } from '@/features/attendance/attendance-page'
 import { AcademicTestsPage } from '@/features/marks/academic-tests-page'
+import { ReportsPage } from '@/features/marks/reports-page'
 import { ScoresPage } from '@/features/marks/scores-page'
 import { StaffDetailPage } from '@/features/staff/staff-detail-page'
 import { StudentDetailPage } from '@/features/students/student-detail-page'
@@ -65,6 +67,8 @@ export function App() {
                       <Route path="/:schoolSlug/students/:studentId" element={<StudentDetailPage />} />
                       <Route path="/:schoolSlug/marks" element={<ScoresPage />} />
                       <Route path="/:schoolSlug/marks/tests" element={<AcademicTestsPage />} />
+                      <Route path="/:schoolSlug/marks/reports" element={<ReportsPage />} />
+                      <Route path="/:schoolSlug/attendance" element={<AttendancePage />} />
                       <Route path="/:schoolSlug/fees" element={<FeesPage />} />
                       <Route path="/:schoolSlug/fees/bills" element={<BillsPage />} />
                       <Route path="/:schoolSlug/fees/bills/:billId" element={<BillDetailPage />} />
@@ -90,6 +94,8 @@ export function App() {
                       <Route path="/students/:studentId" element={<StudentDetailPage />} />
                       <Route path="/marks" element={<ScoresPage />} />
                       <Route path="/marks/tests" element={<AcademicTestsPage />} />
+                      <Route path="/marks/reports" element={<ReportsPage />} />
+                      <Route path="/attendance" element={<AttendancePage />} />
                       <Route path="/fees" element={<FeesPage />} />
                       <Route path="/fees/bills" element={<BillsPage />} />
                       <Route path="/fees/bills/:billId" element={<BillDetailPage />} />

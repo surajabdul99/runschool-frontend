@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form'
 import { AppDialog } from '@/components/app-dialog'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -39,54 +38,60 @@ export function SubjectsCard() {
   const subjects = subjectsQuery.data ?? []
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Subjects</CardTitle>
-        <CardDescription>Offered to a class. A class only scores the subjects it offers.</CardDescription>
-        <CardAction>
-          <Button type="button" onClick={() => setCreating(true)}>
-            New subject
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium">Subjects</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Offered to a class. A class only scores the subjects it offers.
+          </p>
+        </div>
+        <Button type="button" onClick={() => setCreating(true)}>
+          New subject
+        </Button>
+      </div>
         {subjectsQuery.isError ? (
           <p className="text-sm text-destructive" role="alert">
             {getErrorMessage(subjectsQuery.error)}
           </p>
         ) : null}
-        {subjects.length === 0 && !subjectsQuery.isPending ? (
-          <p className="text-sm text-muted-foreground">No subjects yet.</p>
-        ) : (
+        <div className="overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
-              <TableRow>
+              <TableRow className="bg-muted/60 hover:bg-muted/60">
                 <TableHead>Subject</TableHead>
                 <TableHead>Classes</TableHead>
-                <TableHead className="w-px" />
+                <TableHead>Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {subjects.map((subject) => (
-                <TableRow key={subject.id}>
-                  <TableCell className="font-medium">{subject.name}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {classes
-                      .filter((item) => subject.class_ids.includes(item.id))
-                      .map((item) => item.name)
-                      .join(', ') || 'None'}
-                  </TableCell>
-                  <TableCell>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setEditing(subject)}>
-                      Edit
-                    </Button>
+              {subjects.length === 0 && !subjectsQuery.isPending ? (
+                <TableRow>
+                  <TableCell colSpan={3} className="text-muted-foreground">
+                    No subjects yet.
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                subjects.map((subject) => (
+                  <TableRow key={subject.id}>
+                    <TableCell className="font-medium">{subject.name}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {classes
+                        .filter((item) => subject.class_ids.includes(item.id))
+                        .map((item) => item.name)
+                        .join(', ') || 'None'}
+                    </TableCell>
+                    <TableCell>
+                      <Button type="button" variant="outline" size="sm" onClick={() => setEditing(subject)}>
+                        Edit
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
-        )}
-      </CardContent>
+        </div>
       <SubjectDialog
         subject={creating ? null : editing}
         classes={classes}
@@ -99,7 +104,7 @@ export function SubjectsCard() {
           }
         }}
       />
-    </Card>
+    </section>
   )
 }
 

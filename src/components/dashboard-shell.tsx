@@ -67,7 +67,7 @@ export function DashboardShell({
     <div className="flex min-h-svh bg-background">
       <aside
         className={cn(
-          'hidden shrink-0 flex-col border-r bg-card transition-[width] duration-200 md:flex',
+          'hidden shrink-0 flex-col border-r bg-card transition-[width] duration-200 md:flex print:hidden',
           collapsed ? 'w-16' : 'w-56',
         )}
       >
@@ -117,7 +117,7 @@ export function DashboardShell({
         </DialogPortal>
       </Dialog>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b px-4 py-3">
+        <header className="flex items-center gap-3 border-b px-4 py-3 print:hidden">
           <Button
             type="button"
             variant="ghost"

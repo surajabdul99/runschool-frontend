@@ -7,6 +7,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
+import { ClassChip } from '@/components/class-chip'
 import { Field } from '@/components/field'
 import { PageControls } from '@/components/page-controls'
 import { Button } from '@/components/ui/button'
@@ -39,7 +40,6 @@ import {
   type StudentListItem,
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
-import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 const sexes = ['MALE', 'FEMALE'] as const satisfies readonly Sex[]
@@ -260,33 +260,6 @@ export function StudentsPage() {
         </div>
       ) : null}
     </div>
-  )
-}
-
-function ClassChip({
-  label,
-  active,
-  disabled,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  disabled?: boolean
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'shrink-0 rounded-full border px-3 py-1 text-sm transition-colors',
-        active ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted',
-        disabled && 'cursor-not-allowed opacity-40',
-      )}
-    >
-      {label}
-    </button>
   )
 }
 

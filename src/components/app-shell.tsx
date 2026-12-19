@@ -1,4 +1,4 @@
-import { ClipboardList, GraduationCap, LayoutDashboard, UserRound, Users, Wallet } from 'lucide-react'
+import { CalendarCheck, ClipboardList, GraduationCap, LayoutDashboard, UserRound, Users, Wallet } from 'lucide-react'
 
 import { useQuery } from '@tanstack/react-query'
 
@@ -28,6 +28,7 @@ export function AppShell() {
       ? [
           { to: schoolPath('/academics'), label: 'Academics', icon: GraduationCap },
           { to: schoolPath('/students'), label: 'Students', icon: UserRound },
+          { to: schoolPath('/attendance'), label: 'Attendance', icon: CalendarCheck },
           {
             to: schoolPath('/marks/tests'),
             label: 'Scores',
@@ -35,6 +36,7 @@ export function AppShell() {
             children: [
               { to: schoolPath('/marks/tests'), label: 'Academic tests', end: true },
               { to: schoolPath('/marks'), label: 'Record scores', end: true },
+              { to: schoolPath('/marks/reports'), label: 'Reports', end: true },
             ],
           },
         ]
@@ -48,7 +50,7 @@ export function AppShell() {
                 icon: Wallet,
                 end: true,
                 children: [
-                  { to: schoolPath('/fees'), label: 'Fee Setup', end: true },
+                  { to: schoolPath('/fees'), label: 'Fee setup', end: true },
                   { to: schoolPath('/fees/bills'), label: 'Fee Billing' },
                 ],
               }

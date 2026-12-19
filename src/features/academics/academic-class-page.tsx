@@ -3,14 +3,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +31,7 @@ import {
   createSection,
   deleteSection,
   fetchClass,
+  fetchStudents,
   getErrorMessage,
   moveSection,
   updateSection,
@@ -49,11 +50,17 @@ export function AcademicClassPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const { classId = '' } = useParams()
+  const navigate = useNavigate()
   const schoolSlug = resolveSchoolSlug()
   const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
   const classQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug, 'class', classId],
     queryFn: () => fetchClass(classId),
+    enabled: Boolean(token && schoolSlug && classId && canManage),
+  })
+  const pupilsQuery = useQuery({
+    queryKey: ['school', 'students', schoolSlug, 'class', classId],
+    queryFn: () => fetchStudents(1, '', classId, false, 50),
     enabled: Boolean(token && schoolSlug && classId && canManage),
   })
 
@@ -82,8 +89,55 @@ export function AcademicClassPage() {
       ) : null}
       {schoolClass ? (
         <>
-          <h1 className="text-2xl leading-tight font-[560] tracking-tight">{schoolClass.name}</h1>
+          <div className="rounded-md bg-muted px-4 py-3">
+            <h1 className="text-lg font-[560] tracking-tight">{schoolClass.name}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {schoolClass.sections.length === 0
+                ? 'This class is one group.'
+                : schoolClass.sections.map((section) => section.label).join(', ')}
+            </p>
+          </div>
           <SectionsCard classId={schoolClass.id} className={schoolClass.name} sections={schoolClass.sections} />
+          <section className="flex flex-col gap-3">
+            <h2 className="text-sm font-medium">Students</h2>
+            {pupilsQuery.isPending ? <div className="h-24 animate-pulse rounded-xl bg-muted" /> : null}
+            {pupilsQuery.data ? (
+              <div className="overflow-hidden rounded-xl border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/60 hover:bg-muted/60">
+                      <TableHead>ID</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Class</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pupilsQuery.data.items.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={3} className="text-muted-foreground">
+                          No student is placed in this class.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      pupilsQuery.data.items.map((student) => (
+                        <TableRow
+                          key={student.id}
+                          className="cursor-pointer"
+                          onClick={() => navigate(schoolPath(`/students/${student.id}`))}
+                        >
+                          <TableCell>{student.admission_number}</TableCell>
+                          <TableCell className="font-medium text-primary">
+                            {student.first_name} {student.last_name}
+                          </TableCell>
+                          <TableCell>{student.placement ?? schoolClass.name}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+          </section>
         </>
       ) : null}
     </div>
@@ -102,33 +156,37 @@ function SectionsCard({
   const [creating, setCreating] = useState(false)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Sections</CardTitle>
-        <CardDescription>
-          Split {className} when pupils sit in more than one group. A reads as {className}A.
-        </CardDescription>
-        <CardAction>
-          <Button type="button" onClick={() => setCreating(true)}>
-            New section
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="px-0">
-        {sections.length === 0 ? (
-          <p className="px-6 text-sm text-muted-foreground">This class is one group.</p>
-        ) : (
-          <Table className="[&_td:not(:first-child)]:w-px [&_th:not(:first-child)]:w-px">
-            <TableHeader>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium">Sections</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Split {className} when students sit in more than one group. A reads as {className}A.
+          </p>
+        </div>
+        <Button type="button" onClick={() => setCreating(true)}>
+          New section
+        </Button>
+      </div>
+      <div className="overflow-hidden rounded-xl border">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/60 hover:bg-muted/60">
+              <TableHead>Name</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sections.length === 0 ? (
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead className="w-12">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
+                <TableCell colSpan={2} className="text-muted-foreground">
+                  This class is one group.
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sections.map((section, index) => (
+            ) : (
+              sections.map((section, index) => (
                 <TableRow key={section.id}>
                   <TableCell>
                     <p className="font-medium">{section.label}</p>
@@ -144,11 +202,11 @@ function SectionsCard({
                     />
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
       <SectionDialog
         classId={classId}
         sections={sections}
@@ -156,7 +214,7 @@ function SectionsCard({
         open={creating}
         onOpenChange={setCreating}
       />
-    </Card>
+    </section>
   )
 }
 
@@ -221,7 +279,7 @@ function SectionActions({
       <ConfirmDialog
         open={deleting}
         title={`Delete ${section.label}?`}
-        description="This removes the section. Pupils are not enrolled yet, so nothing else changes."
+        description="This removes the section."
         confirmLabel="Delete"
         destructive
         pending={deleteMutation.isPending}

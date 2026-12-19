@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import {
@@ -78,7 +78,7 @@ export function BillDetailPage() {
   return (
     <div className="flex w-full flex-col gap-6">
       <Link to={schoolPath('/fees/bills')} className="text-sm text-muted-foreground hover:underline">
-        Fee Billing
+        Fees collection
       </Link>
       {billQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {billQuery.isError ? (
@@ -131,29 +131,53 @@ export function BillDetailPage() {
             />
           </div>
           <TermCharges lines={bill.lines} currentTerm={bill.current_term} />
-          <Card>
-            <CardHeader>
-              <CardTitle>Payments</CardTitle>
-              <CardDescription>Paid {formatCedis(bill.paid)} of {formatCedis(bill.total)}.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              {bill.payments.length === 0 ? <p className="text-sm text-muted-foreground">No payments yet.</p> : null}
-              {bill.payments.map((payment) => (
-                <div key={payment.id} className="flex items-center justify-between gap-3 border-b pb-4 last:border-b-0 last:pb-0">
-                  <div>
-                    <p className="text-sm font-medium">{formatCedis(payment.amount)}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {payment.fee_name} · {payment.method === 'CASH' ? 'Cash' : 'Bank'} · {formatDate(payment.paid_on)}
-                      {payment.note ? ` · ${payment.note}` : ''}
-                    </p>
-                  </div>
-                  <Button type="button" variant="outline" onClick={() => setRemoving(payment)}>
-                    Remove
-                  </Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <section className="flex flex-col gap-3">
+            <div>
+              <h2 className="text-sm font-medium">Fee transactions</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Paid {formatCedis(bill.paid)} of {formatCedis(bill.total)}.
+              </p>
+            </div>
+            <div className="overflow-hidden rounded-xl border">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/60 hover:bg-muted/60">
+                    <TableHead>Date</TableHead>
+                    <TableHead>Fee</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {bill.payments.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-muted-foreground">
+                        No payments yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    bill.payments.map((payment) => (
+                      <TableRow key={payment.id}>
+                        <TableCell>{formatDate(payment.paid_on)}</TableCell>
+                        <TableCell>
+                          {payment.fee_name}
+                          {payment.note ? <p className="text-xs text-muted-foreground">{payment.note}</p> : null}
+                        </TableCell>
+                        <TableCell>{payment.method === 'CASH' ? 'Cash' : 'Bank'}</TableCell>
+                        <TableCell className="font-medium">{formatCedis(payment.amount)}</TableCell>
+                        <TableCell>
+                          <Button type="button" variant="outline" size="sm" onClick={() => setRemoving(payment)}>
+                            Remove
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </section>
           <PaymentDialog billId={bill.id} lines={bill.lines} open={paying} onOpenChange={setPaying} />
           <ConfirmDialog
             open={removing !== null}
@@ -187,14 +211,13 @@ function TermCharges({ lines, currentTerm }: { lines: BillLineView[]; currentTer
   const balance = termLines.reduce((sum, line) => sum + line.balance, 0)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Charges</CardTitle>
-        <CardDescription>Open a term to see its fees and what is still to pay.</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-sm font-medium">Charges</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Open a term to see its fees and what is still to pay.</p>
+      </div>
         {terms.length === 0 ? (
-          <p className="text-sm text-muted-foreground">This pupil has no charges for the year.</p>
+          <p className="text-sm text-muted-foreground">This student has no charges for the year.</p>
         ) : (
           <>
             <div role="tablist" aria-label="Terms" className="flex flex-col gap-1 rounded-lg bg-muted p-1 sm:flex-row">
@@ -230,9 +253,10 @@ function TermCharges({ lines, currentTerm }: { lines: BillLineView[]; currentTer
               <p className="text-sm text-muted-foreground">
                 Charged {formatCedis(charged)} · Still to pay {formatCedis(balance)}
               </p>
+              <div className="overflow-hidden rounded-xl border">
               <Table>
                 <TableHeader>
-                  <TableRow>
+                  <TableRow className="bg-muted/60 hover:bg-muted/60">
                     <TableHead>Fee</TableHead>
                     <TableHead>Charged</TableHead>
                     <TableHead>Still to pay</TableHead>
@@ -254,11 +278,11 @@ function TermCharges({ lines, currentTerm }: { lines: BillLineView[]; currentTer
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+    </section>
   )
 }
 

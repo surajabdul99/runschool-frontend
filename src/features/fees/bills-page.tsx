@@ -80,7 +80,7 @@ export function BillsPage() {
     <div className="flex w-full flex-col gap-4">
       {user?.role === 'PROPRIETOR' ? (
         <Link to={schoolPath('/fees')} className="text-sm text-muted-foreground hover:underline">
-          Fee Setup
+          Fee setup
         </Link>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -125,7 +125,7 @@ export function BillsPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-3">
             <Summary label="To collect now" value={formatCedis(bills.to_collect_now)} />
-            <Summary label="Pupils to collect from" value={String(bills.pupils_to_collect)} />
+            <Summary label="Students to collect from" value={String(bills.pupils_to_collect)} />
             <Summary label="Still to pay this year" value={formatCedis(bills.still_to_pay)} />
           </div>
           <div className="flex gap-2 overflow-x-auto pb-1">
@@ -163,7 +163,7 @@ export function BillsPage() {
                     <TableCell colSpan={6} className="text-muted-foreground">
                       {q || classId || status
                         ? 'No bill matches this search.'
-                        : 'No bills yet. Update bills for pupils placed this year.'}
+                        : 'No bills yet. Update bills for students placed this year.'}
                     </TableCell>
                   </TableRow>
                 ) : (

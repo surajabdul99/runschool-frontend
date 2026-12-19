@@ -1,0 +1,205 @@
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+
+import { ClassChip } from '@/components/class-chip'
+import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  fetchAcademicYear,
+  fetchAcademics,
+  fetchClassReports,
+  fetchScheme,
+  fetchStudentSummary,
+  getErrorMessage,
+} from '@/lib/api'
+import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
+import { useAuthStore } from '@/stores/auth-store'
+
+const statusLabels = {
+  no_records: 'No records',
+  in_progress: 'In progress',
+  complete: 'Complete',
+} as const
+
+export function ReportsPage() {
+  const user = useAuthStore((state) => state.user)
+  const token = useAuthStore((state) => state.token)
+  const navigate = useNavigate()
+  const schoolSlug = resolveSchoolSlug()
+  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const [params, setParams] = useSearchParams()
+  const classId = params.get('class') ?? ''
+  const termChoice = params.get('term') ?? ''
+  const q = params.get('q') ?? ''
+  const [draft, setDraft] = useState(q)
+  const academicsQuery = useQuery({
+    queryKey: ['school', 'academics', schoolSlug],
+    queryFn: fetchAcademics,
+    enabled: Boolean(token && schoolSlug && canManage),
+  })
+  const summaryQuery = useQuery({
+    queryKey: ['school', 'students', schoolSlug, 'summary'],
+    queryFn: fetchStudentSummary,
+    enabled: Boolean(token && schoolSlug && canManage),
+  })
+  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
+  const yearQuery = useQuery({
+    queryKey: ['school', 'academics', 'year', schoolSlug, currentYear?.id],
+    queryFn: () => fetchAcademicYear(currentYear?.id ?? ''),
+    enabled: Boolean(token && currentYear?.id),
+  })
+  const schemeQuery = useQuery({
+    queryKey: ['school', 'scheme', schoolSlug, currentYear?.id],
+    queryFn: () => fetchScheme(currentYear?.id ?? ''),
+    enabled: Boolean(token && currentYear?.id && canManage),
+  })
+  const defaultTermId =
+    yearQuery.data?.terms.find((term) => term.is_current)?.id ?? yearQuery.data?.terms[0]?.id ?? ''
+  const termId = termChoice || defaultTermId
+  const reportsQuery = useQuery({
+    queryKey: ['school', 'reports', schoolSlug, classId, termId, q],
+    queryFn: () => fetchClassReports(classId, termId, q),
+    enabled: Boolean(token && classId && termId),
+  })
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (draft.trim() === q) return
+      const updated = new URLSearchParams(params)
+      if (draft.trim()) updated.set('q', draft.trim())
+      else updated.delete('q')
+      setParams(updated)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [draft, q, params, setParams])
+
+  if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />
+
+  function setReportParam(key: string, value: string) {
+    const updated = new URLSearchParams(params)
+    if (value) updated.set(key, value)
+    else updated.delete(key)
+    setParams(updated)
+  }
+
+  const counts = new Map((summaryQuery.data?.classes ?? []).map((item) => [item.class_id, item.count]))
+  const reports = reportsQuery.data
+  const schemeReady = schemeQuery.data ? schemeQuery.data.weight_total === 100 : true
+
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl leading-tight font-[560] tracking-tight">Reports</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {currentYear
+              ? `${currentYear.name}. Choose a class, then open a student report card.`
+              : 'Set a current academic year first.'}
+          </p>
+        </div>
+        <Input
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          placeholder="Search students"
+          aria-label="Search students"
+          className="w-56"
+        />
+      </div>
+      {schemeReady ? null : (
+        <p className="text-sm text-muted-foreground">
+          Weights must add up to 100 before averages can be shown.{' '}
+          <Link className="text-foreground underline" to={schoolPath('/marks/tests')}>
+            Open setup tests
+          </Link>
+        </p>
+      )}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {(academicsQuery.data?.classes ?? []).map((item) => {
+          const count = counts.get(item.id) ?? 0
+          return (
+            <ClassChip
+              key={item.id}
+              label={`${item.name} (${count})`}
+              active={classId === item.id}
+              disabled={count === 0}
+              onClick={() => setReportParam('class', item.id)}
+            />
+          )
+        })}
+      </div>
+      {classId ? (
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {(yearQuery.data?.terms ?? []).map((term) => (
+            <ClassChip
+              key={term.id}
+              label={term.is_locked ? `${term.name} · Locked` : term.name}
+              active={termId === term.id}
+              onClick={() => setReportParam('term', term.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Choose a class to see its reports.</p>
+      )}
+      {reportsQuery.isError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {getErrorMessage(reportsQuery.error)}
+        </p>
+      ) : null}
+      {reportsQuery.isPending && classId && termId ? (
+        <div className="h-48 animate-pulse rounded-xl bg-muted" />
+      ) : null}
+      {reports ? (
+        <div className="overflow-hidden rounded-xl border">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/60 hover:bg-muted/60">
+                <TableHead>ID</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Average</TableHead>
+                <TableHead>Tests scored</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {reports.items.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-muted-foreground">
+                    {q ? 'No student matches this search.' : 'No student is placed in this class.'}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                reports.items.map((item) => (
+                  <TableRow
+                    key={item.student_id}
+                    className="cursor-pointer"
+                    onClick={() =>
+                      navigate(schoolPath(`/students/${item.student_id}?tab=records&term=${termId}`))
+                    }
+                  >
+                    <TableCell>{item.admission_number}</TableCell>
+                    <TableCell className="font-medium text-primary">{item.full_name}</TableCell>
+                    <TableCell>{item.average_score === null ? '—' : item.average_score}</TableCell>
+                    <TableCell>
+                      {item.completed_tests}/{item.expected_tests}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-wrap gap-1">
+                        <Badge variant={item.status === 'complete' ? 'secondary' : 'outline'}>
+                          {statusLabels[item.status]}
+                        </Badge>
+                        {reports.is_locked ? <Badge variant="secondary">Issued</Badge> : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      ) : null}
+    </div>
+  )
+}

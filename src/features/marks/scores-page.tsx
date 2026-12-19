@@ -5,7 +5,6 @@ import { Link, Navigate, useSearchParams } from 'react-router'
 import { ClassChip } from '@/components/class-chip'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -188,38 +187,48 @@ function ScoreEditor({ sheet, termId, subjectId }: { sheet: ScoreSheet; termId: 
   })
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Enter scores
-          {sheet.is_locked ? <Badge variant="secondary">Locked</Badge> : null}
-        </CardTitle>
-        <CardDescription>
-          {sheet.scheme_ready ? (
-            'Empty cells stay empty. The total appears when every test for that pupil is filled.'
-          ) : (
-            <>
-              Weights must add up to 100 before these scores can be saved.{' '}
-              <Link className="text-foreground underline" to={schoolPath('/marks/tests')}>
-                Open academic tests
-              </Link>
-            </>
-          )}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-sm font-medium">
+            Enter scores
+            {sheet.is_locked ? <Badge variant="secondary">Locked</Badge> : null}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {sheet.scheme_ready ? (
+              'Empty cells stay empty. The total appears when every test for that student is filled.'
+            ) : (
+              <>
+                Weights must add up to 100 before these scores can be saved.{' '}
+                <Link className="text-foreground underline" to={schoolPath('/marks/tests')}>
+                  Open setup tests
+                </Link>
+              </>
+            )}
+          </p>
+        </div>
+        <Button
+          type="button"
+          disabled={sheet.is_locked || !sheet.scheme_ready || saveMutation.isPending || sheet.students.length === 0}
+          onClick={() => saveMutation.mutate()}
+        >
+          {saveMutation.isPending ? 'Saving…' : 'Save scores'}
+        </Button>
+      </div>
         {saveMutation.isError ? (
           <p className="text-sm text-destructive" role="alert">
             {getErrorMessage(saveMutation.error)}
           </p>
         ) : null}
         {sheet.students.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No pupils are placed in this class.</p>
+          <p className="text-sm text-muted-foreground">No students are placed in this class.</p>
         ) : (
+          <div className="overflow-hidden rounded-xl border">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Pupil</TableHead>
+              <TableRow className="bg-muted/60 hover:bg-muted/60">
+                <TableHead>ID</TableHead>
+                <TableHead>Name</TableHead>
                 {sheet.components.map((component) => (
                   <TableHead key={component.id}>
                     {component.test_type_name ? `${component.name} · ${component.test_type_name}` : component.name}
@@ -232,10 +241,8 @@ function ScoreEditor({ sheet, termId, subjectId }: { sheet: ScoreSheet; termId: 
             <TableBody>
               {sheet.students.map((student) => (
                 <TableRow key={student.student_id}>
-                  <TableCell>
-                    <p className="font-medium">{student.full_name}</p>
-                    <p className="text-xs text-muted-foreground">{student.admission_number}</p>
-                  </TableCell>
+                  <TableCell>{student.admission_number}</TableCell>
+                  <TableCell className="font-medium">{student.full_name}</TableCell>
                   {sheet.components.map((component) => {
                     const key = `${student.student_id}:${component.id}`
                     return (
@@ -255,17 +262,9 @@ function ScoreEditor({ sheet, termId, subjectId }: { sheet: ScoreSheet; termId: 
               ))}
             </TableBody>
           </Table>
+          </div>
         )}
-        <Button
-          type="button"
-          className="self-start"
-          disabled={sheet.is_locked || !sheet.scheme_ready || saveMutation.isPending || sheet.students.length === 0}
-          onClick={() => saveMutation.mutate()}
-        >
-          {saveMutation.isPending ? 'Saving…' : 'Save scores'}
-        </Button>
-      </CardContent>
-    </Card>
+    </div>
   )
 }
 

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
@@ -11,7 +11,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -146,35 +146,34 @@ export function AcademicsPage() {
 }
 
 function YearsSection({ years }: { years: AcademicYear[] }) {
+  const navigate = useNavigate()
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Academic years</CardTitle>
-        <CardDescription>Open a year to set its three terms.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {years.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No academic year yet.</p>
-        ) : (
-          <Table className="[&_td:not(:first-child)]:w-px">
-            <TableHeader>
+    <section className="flex flex-col gap-3">
+      <p className="text-sm text-muted-foreground">Open a year to set its three terms.</p>
+      <div className="overflow-hidden rounded-xl border">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/60 hover:bg-muted/60">
+              <TableHead>Name</TableHead>
+              <TableHead>Dates</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {years.length === 0 ? (
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Dates</TableHead>
-                <TableHead>Status</TableHead>
+                <TableCell colSpan={3} className="text-muted-foreground">
+                  No academic year yet.
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {years.map((year) => (
-                <TableRow key={year.id}>
-                  <TableCell>
-                    <Link
-                      to={schoolPath(`/academics/years/${year.id}`)}
-                      className="font-medium hover:underline"
-                    >
-                      {year.name}
-                    </Link>
-                  </TableCell>
+            ) : (
+              years.map((year) => (
+                <TableRow
+                  key={year.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(schoolPath(`/academics/years/${year.id}`))}
+                >
+                  <TableCell className="font-medium text-primary">{year.name}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {formatRange(year.starts_on, year.ends_on)}
                   </TableCell>
@@ -182,12 +181,12 @@ function YearsSection({ years }: { years: AcademicYear[] }) {
                     {year.is_current ? <Badge variant="secondary">Current</Badge> : null}
                   </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </section>
   )
 }
 
@@ -204,12 +203,13 @@ function ClassesSection({ setup }: { setup: AcademicSetup }) {
     },
   })
 
+  const navigate = useNavigate()
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Classes</CardTitle>
-        <CardDescription>The forms pupils will be placed in.</CardDescription>
-        <CardAction className="flex flex-wrap justify-end gap-2">
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">The forms students will be placed in.</p>
+        <div className="flex flex-wrap gap-2">
           {missing.length > 0 ? (
             <Button type="button" variant="outline" onClick={() => setAddingStandard(true)}>
               Add standard classes
@@ -218,13 +218,14 @@ function ClassesSection({ setup }: { setup: AcademicSetup }) {
           <Button type="button" onClick={() => setCreating(true)}>
             New class
           </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="px-0">
-        <Table className="[&_td:not(:first-child)]:w-px [&_th:not(:first-child)]:w-px">
+        </div>
+      </div>
+      <div className="overflow-hidden rounded-xl border">
+        <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow className="bg-muted/60 hover:bg-muted/60">
               <TableHead>Name</TableHead>
+              <TableHead>Sections</TableHead>
               <TableHead className="w-12">
                 <span className="sr-only">Actions</span>
               </TableHead>
@@ -233,27 +234,24 @@ function ClassesSection({ setup }: { setup: AcademicSetup }) {
           <TableBody>
             {setup.classes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={2} className="text-muted-foreground">
+                <TableCell colSpan={3} className="text-muted-foreground">
                   No classes yet. Add the standard classes, or create one.
                 </TableCell>
               </TableRow>
             ) : (
               setup.classes.map((schoolClass, index) => (
-                <TableRow key={schoolClass.id}>
-                  <TableCell>
-                    <Link
-                      to={schoolPath(`/academics/classes/${schoolClass.id}`)}
-                      className="font-medium hover:underline"
-                    >
-                      {schoolClass.name}
-                    </Link>
-                    {schoolClass.sections.length > 0 ? (
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {schoolClass.sections.map((section) => section.label).join(', ')}
-                      </p>
-                    ) : null}
+                <TableRow
+                  key={schoolClass.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(schoolPath(`/academics/classes/${schoolClass.id}`))}
+                >
+                  <TableCell className="font-medium text-primary">{schoolClass.name}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {schoolClass.sections.length > 0
+                      ? schoolClass.sections.map((section) => section.label).join(', ')
+                      : 'One group'}
                   </TableCell>
-                  <TableCell>
+                  <TableCell onClick={(event) => event.stopPropagation()}>
                     <ClassActions
                       schoolClass={schoolClass}
                       isFirst={index === 0}
@@ -265,7 +263,7 @@ function ClassesSection({ setup }: { setup: AcademicSetup }) {
             )}
           </TableBody>
         </Table>
-      </CardContent>
+      </div>
       <ClassDialog open={creating} schoolClass={null} onOpenChange={setCreating} />
       <ConfirmDialog
         open={addingStandard}
@@ -277,7 +275,7 @@ function ClassesSection({ setup }: { setup: AcademicSetup }) {
         onConfirm={() => standardMutation.mutate()}
         onOpenChange={setAddingStandard}
       />
-    </Card>
+    </section>
   )
 }
 
@@ -393,7 +391,7 @@ function ClassActions({
       <ConfirmDialog
         open={deleting}
         title={`Delete ${schoolClass.name}?`}
-        description="This removes the class and its sections. Pupils are not enrolled yet, so nothing else changes."
+        description="This removes the class and its sections."
         confirmLabel="Delete"
         destructive
         pending={deleteMutation.isPending}

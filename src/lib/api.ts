@@ -327,11 +327,12 @@ export async function fetchStudents(
   q = '',
   classId = '',
   unplaced = false,
+  pageSize = STUDENT_PAGE_SIZE,
 ): Promise<Page<StudentListItem>> {
   const { data } = await api.get<Page<StudentListItem>>('/students', {
     params: {
       page,
-      page_size: STUDENT_PAGE_SIZE,
+      page_size: pageSize,
       q: q || undefined,
       class_id: classId || undefined,
       unplaced: unplaced || undefined,
@@ -732,6 +733,120 @@ export async function saveScoreSheet(input: {
 
 export async function fetchReportCard(studentId: string, termId: string): Promise<ReportCard> {
   const { data } = await api.get<ReportCard>(`/marks/report-cards/${studentId}`, { params: { term_id: termId } })
+  return data
+}
+
+export interface ReportListItem {
+  student_id: string
+  admission_number: string
+  full_name: string
+  completed_tests: number
+  expected_tests: number
+  average_score: number | null
+  status: 'no_records' | 'in_progress' | 'complete'
+}
+
+export interface ReportList {
+  class_id: string
+  class_name: string
+  term_id: string
+  term_name: string
+  year_name: string
+  is_locked: boolean
+  scheme_ready: boolean
+  items: ReportListItem[]
+}
+
+export async function fetchClassReports(classId: string, termId: string, q = ''): Promise<ReportList> {
+  const { data } = await api.get<ReportList>('/marks/reports', {
+    params: { class_id: classId, term_id: termId, q: q || undefined },
+  })
+  return data
+}
+
+export type AttendanceMark = 'PRESENT' | 'ABSENT'
+
+export interface AttendanceStudent {
+  student_id: string
+  admission_number: string
+  full_name: string
+  mark: AttendanceMark | null
+}
+
+export interface AttendanceRoll {
+  class_id: string
+  class_name: string
+  day: string
+  year_name: string
+  present: number
+  absent: number
+  unmarked: number
+  items: AttendanceStudent[]
+}
+
+export interface AttendanceHistoryItem {
+  id: string
+  student_id: string
+  admission_number: string
+  full_name: string
+  class_id: string
+  class_name: string
+  day: string
+  mark: AttendanceMark
+}
+
+export interface AttendanceHistory {
+  items: AttendanceHistoryItem[]
+  total: number
+}
+
+export interface AttendanceDaySummary {
+  day: string
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+}
+
+export async function fetchAttendanceRoll(classId: string, day: string): Promise<AttendanceRoll> {
+  const { data } = await api.get<AttendanceRoll>('/attendance/students', {
+    params: { class_id: classId, day },
+  })
+  return data
+}
+
+export async function saveAttendanceRoll(input: {
+  class_id: string
+  day: string
+  entries: { student_id: string; mark: AttendanceMark }[]
+}): Promise<AttendanceRoll> {
+  const { data } = await api.put<AttendanceRoll>('/attendance/students', input)
+  return data
+}
+
+export async function fetchAttendanceHistory(input: {
+  date_from: string
+  date_to: string
+  class_id?: string
+  mark?: AttendanceMark
+  q?: string
+}): Promise<AttendanceHistory> {
+  const { data } = await api.get<AttendanceHistory>('/attendance/students/history', {
+    params: {
+      date_from: input.date_from,
+      date_to: input.date_to,
+      class_id: input.class_id || undefined,
+      mark: input.mark,
+      q: input.q || undefined,
+    },
+  })
+  return data
+}
+
+export async function fetchAttendanceSummary(day: string): Promise<AttendanceDaySummary> {
+  const { data } = await api.get<AttendanceDaySummary>('/attendance/students/summary', {
+    params: { day },
+  })
   return data
 }
 

@@ -48,32 +48,37 @@ export function StaffDetailPage() {
       ) : null}
       {member ? (
         <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl leading-tight font-[560] tracking-tight">{member.full_name}</h1>
-                <Badge variant={member.is_active ? 'secondary' : 'outline'}>
-                  {member.is_active ? 'Active' : 'Inactive'}
-                </Badge>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md bg-muted px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-medium text-primary-foreground">
+                {member.full_name
+                  .split(' ')
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part[0])
+                  .join('')}
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">{ROLE_LABELS[member.role]}</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="truncate text-lg font-[560] tracking-tight">{member.full_name}</h1>
+                  <Badge variant={member.is_active ? 'secondary' : 'outline'}>
+                    {member.is_active ? 'Active' : 'Inactive'}
+                  </Badge>
+                </div>
+                <p className="truncate text-sm text-muted-foreground">{ROLE_LABELS[member.role]}</p>
+              </div>
             </div>
             <StaffActions
               member={member}
               onDeleted={() => navigate(schoolPath('/staff'), { replace: true })}
             />
           </div>
-          <Card>
-            <CardHeader>
-              <CardTitle>Account</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <Detail label="Email" value={member.email} />
-              <Detail label="Phone" value={member.phone_number ?? '—'} />
-              <Detail label="Role" value={ROLE_LABELS[member.role]} />
-              <Detail label="Added" value={formatWhen(member.created_at)} />
-            </CardContent>
-          </Card>
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Detail label="Email" value={member.email} />
+            <Detail label="Phone" value={member.phone_number ?? '—'} />
+            <Detail label="Role" value={ROLE_LABELS[member.role]} />
+            <Detail label="Added" value={formatWhen(member.created_at)} />
+          </section>
         </>
       ) : null}
     </div>
