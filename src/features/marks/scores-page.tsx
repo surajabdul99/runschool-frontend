@@ -3,12 +3,14 @@ import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 
 import { ClassChip } from '@/components/class-chip'
+import { ExportButton } from '@/components/export-button'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
+  exportScores,
   fetchAcademicYear,
   fetchScoreSheet,
   fetchStudentSummary,
@@ -134,13 +136,19 @@ export function ScoresPage() {
         )
       ) : null}
       {subjectId ? (
-        <button
-          type="button"
-          className="self-start text-sm text-muted-foreground hover:underline"
-          onClick={() => setScoreParam('subject', '')}
-        >
-          {selectedSubject?.name ?? 'Subject'} · Back to subjects
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            className="self-start text-sm text-muted-foreground hover:underline"
+            onClick={() => setScoreParam('subject', '')}
+          >
+            {selectedSubject?.name ?? 'Subject'} · Back to subjects
+          </button>
+          <ExportButton
+            disabled={!ready}
+            onExport={() => exportScores(classId, termId, subjectId)}
+          />
+        </div>
       ) : null}
       {sheetQuery.isError ? (
         <p className="text-sm text-destructive" role="alert">

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { ClassChip } from '@/components/class-chip'
+import { ExportButton } from '@/components/export-button'
 import { PageControls } from '@/components/page-controls'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useViewingYear } from '@/hooks/use-viewing-year'
-import { BILL_PAGE_SIZE, fetchBills, generateBills, getErrorMessage, type GenerateBillsResult } from '@/lib/api'
+import { BILL_PAGE_SIZE, exportBills, fetchBills, generateBills, getErrorMessage, type GenerateBillsResult } from '@/lib/api'
 import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
@@ -104,6 +105,7 @@ export function BillsPage() {
             aria-label="Search students"
             className="w-56"
           />
+          <ExportButton onExport={() => exportBills(q, classId, status, yearId)} />
           {isCurrentYear ? (
             <Button type="button" disabled={generateMutation.isPending} onClick={() => generateMutation.mutate()}>
               {generateMutation.isPending ? 'Updating…' : 'Update bills'}

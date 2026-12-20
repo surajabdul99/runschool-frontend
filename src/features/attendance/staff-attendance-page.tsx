@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, useSearchParams } from 'react-router'
 
 import { ClassChip } from '@/components/class-chip'
+import { ExportButton } from '@/components/export-button'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatDate } from '@/features/academics/dates'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
+  exportStaffAttendance,
   fetchStaffAttendanceHistory,
   fetchStaffAttendanceRoll,
   getErrorMessage,
@@ -80,15 +82,30 @@ export function StaffAttendancePage() {
               : 'Set a current academic year first.'}
           </p>
         </div>
-        {view === 'history' ? (
-          <Input
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Search staff"
-            aria-label="Search staff"
-            className="w-56"
+        <div className="flex flex-wrap items-center gap-2">
+          {view === 'history' ? (
+            <Input
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              placeholder="Search staff"
+              aria-label="Search staff"
+              className="w-56"
+            />
+          ) : null}
+          <ExportButton
+            onExport={() =>
+              view === 'history'
+                ? exportStaffAttendance({
+                    dateFrom,
+                    dateTo,
+                    mark: markFilter === 'PRESENT' || markFilter === 'ABSENT' ? markFilter : '',
+                    q,
+                    yearId,
+                  })
+                : exportStaffAttendance({ day, yearId })
+            }
           />
-        ) : null}
+        </div>
       </div>
       <div className="flex gap-2">
         <ClassChip label="Mark roll" active={view === 'mark'} onClick={() => setParam('view', '')} />

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { ClassChip } from '@/components/class-chip'
+import { ExportButton } from '@/components/export-button'
 import { PageControls } from '@/components/page-controls'
 import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,6 +19,7 @@ import {
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
   TRANSACTION_PAGE_SIZE,
+  exportTransactions,
   fetchTransactions,
   getErrorMessage,
 } from '@/lib/api'
@@ -106,13 +108,20 @@ export function TransactionsPage() {
             <p className="mt-1 text-sm text-muted-foreground">{screen.year_name}</p>
           ) : null}
         </div>
-        <Input
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          placeholder="Search students"
-          aria-label="Search students"
-          className="w-56"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Search students"
+            aria-label="Search students"
+            className="w-56"
+          />
+          <ExportButton
+            onExport={() =>
+              exportTransactions(q, classId, feeName, method, dateFrom, dateTo, yearId)
+            }
+          />
+        </div>
       </div>
       {transactionsQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {transactionsQuery.isError ? (

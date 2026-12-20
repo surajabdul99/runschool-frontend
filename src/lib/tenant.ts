@@ -1,5 +1,5 @@
 const RESERVED_SUBDOMAINS = new Set(['www', 'api', 'app', 'admin', 'static', 'cdn'])
-const RESERVED_PATHS = new Set(['platform', 'login'])
+const RESERVED_PATHS = new Set(['platform', 'login', 'forgot-password', 'reset-password'])
 const PATH_TENANT_HOSTS = new Set(['localhost', '127.0.0.1'])
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 

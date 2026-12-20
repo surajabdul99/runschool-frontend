@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { AppDialog } from '@/components/app-dialog'
 import { ClassChip } from '@/components/class-chip'
+import { ExportButton } from '@/components/export-button'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
   downloadClassReportPdf,
+  exportReports,
   fetchAcademicYear,
   fetchClassReports,
   fetchScheme,
@@ -172,16 +174,22 @@ export function ReportsPage() {
               />
             ))}
           </div>
-          <Button
-            type="button"
-            disabled={!reports || reports.items.length === 0}
-            onClick={() => {
-              setDownloadError('')
-              setDownloadOpen(true)
-            }}
-          >
-            Download class reports
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <ExportButton
+              disabled={!classId || !termId}
+              onExport={() => exportReports(classId, termId, q)}
+            />
+            <Button
+              type="button"
+              disabled={!reports || reports.items.length === 0}
+              onClick={() => {
+                setDownloadError('')
+                setDownloadOpen(true)
+              }}
+            >
+              Download class reports
+            </Button>
+          </div>
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">Choose a class to see its reports.</p>

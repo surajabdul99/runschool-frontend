@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
 import { ClassChip } from '@/components/class-chip'
+import { ExportButton } from '@/components/export-button'
 import { Field } from '@/components/field'
 import { PageControls } from '@/components/page-controls'
 import { Button } from '@/components/ui/button'
@@ -33,6 +34,7 @@ import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
   STUDENT_PAGE_SIZE,
   createStudent,
+  exportStudents,
   fetchPromotionSummary,
   fetchStudentSummary,
   fetchStudents,
@@ -145,6 +147,10 @@ export function StudentsPage() {
             placeholder="Search students"
             aria-label="Search students"
             className="w-56"
+          />
+          <ExportButton
+            disabled={!year}
+            onExport={() => exportStudents(q, classId, unplaced, yearId)}
           />
           {canManage ? (
             <>

@@ -7,7 +7,9 @@ import { ErrorBoundary } from '@/components/error-boundary'
 import { PlatformProtectedRoute } from '@/components/platform-protected-route'
 import { PlatformShell } from '@/components/platform-shell'
 import { ProtectedRoute } from '@/components/protected-route'
+import { ForgotPasswordPage } from '@/features/auth/forgot-password-page'
 import { LoginPage } from '@/features/auth/login-page'
+import { ResetPasswordPage } from '@/features/auth/reset-password-page'
 import { DashboardPage } from '@/features/dashboard/dashboard-page'
 import { RunSchoolLandingPage } from '@/features/home/runschool-landing-page'
 import { SchoolLandingPage } from '@/features/school/school-landing-page'
@@ -62,6 +64,8 @@ export function App() {
                 <>
                   <Route path="/:schoolSlug" element={<SchoolLandingPage />} />
                   <Route path="/:schoolSlug/login" element={<LoginPage />} />
+                  <Route path="/:schoolSlug/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/:schoolSlug/reset-password" element={<ResetPasswordPage />} />
                   <Route element={<ProtectedRoute />}>
                     <Route element={<AppShell />}>
                       <Route path="/:schoolSlug/dashboard" element={<DashboardPage />} />
@@ -94,6 +98,8 @@ export function App() {
                 <>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/login" element={<LoginPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route element={<ProtectedRoute />}>
                     <Route element={<AppShell />}>
                       <Route path="/dashboard" element={<DashboardPage />} />

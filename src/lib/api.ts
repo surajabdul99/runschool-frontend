@@ -50,6 +50,20 @@ export async function login(input: LoginInput): Promise<TokenResponse> {
   return data
 }
 
+export async function forgotPassword(input: { email: string }): Promise<{ message: string }> {
+  const { data } = await api.post<{ message: string }>('/auth/forgot-password', {
+    email: input.email,
+  })
+  return data
+}
+
+export async function resetPassword(input: { token: string; password: string }): Promise<void> {
+  await api.post('/auth/reset-password', {
+    token: input.token,
+    password: input.password,
+  })
+}
+
 export async function fetchCurrentSchool(): Promise<School> {
   const { data } = await api.get<School>('/schools/current')
   return data
@@ -966,9 +980,151 @@ export async function downloadBlankClassReportPdf(classId: string, termId: strin
   )
 }
 
+export async function exportStudents(
+  q: string,
+  classId: string,
+  unplaced: boolean,
+  yearId?: string,
+): Promise<void> {
+  await downloadCsv(
+    '/students/export',
+    {
+      q: q || undefined,
+      class_id: classId || undefined,
+      unplaced: unplaced ? 'true' : undefined,
+      year_id: yearId,
+    },
+    'students.csv',
+  )
+}
+
+export async function exportStaff(q: string): Promise<void> {
+  await downloadCsv('/users/export', { q: q || undefined }, 'staff.csv')
+}
+
+export async function exportBills(
+  q: string,
+  classId: string,
+  status: string,
+  yearId?: string,
+): Promise<void> {
+  await downloadCsv(
+    '/fees/bills/export',
+    {
+      q: q || undefined,
+      class_id: classId || undefined,
+      status: status || undefined,
+      year_id: yearId,
+    },
+    'fees-collection.csv',
+  )
+}
+
+export async function exportTransactions(
+  q: string,
+  classId: string,
+  feeName: string,
+  method: string,
+  dateFrom: string,
+  dateTo: string,
+  yearId?: string,
+): Promise<void> {
+  await downloadCsv(
+    '/fees/transactions/export',
+    {
+      q: q || undefined,
+      class_id: classId || undefined,
+      fee_name: feeName || undefined,
+      method: method || undefined,
+      date_from: dateFrom || undefined,
+      date_to: dateTo || undefined,
+      year_id: yearId,
+    },
+    'fee-transactions.csv',
+  )
+}
+
+export async function exportStudentAttendance(params: {
+  day?: string
+  dateFrom?: string
+  dateTo?: string
+  classId?: string
+  mark?: string
+  q?: string
+  yearId?: string
+}): Promise<void> {
+  await downloadCsv(
+    '/attendance/students/export',
+    {
+      day: params.day,
+      date_from: params.dateFrom,
+      date_to: params.dateTo,
+      class_id: params.classId || undefined,
+      mark: params.mark || undefined,
+      q: params.q || undefined,
+      year_id: params.yearId,
+    },
+    'student-attendance.csv',
+  )
+}
+
+export async function exportStaffAttendance(params: {
+  day?: string
+  dateFrom?: string
+  dateTo?: string
+  mark?: string
+  q?: string
+  yearId?: string
+}): Promise<void> {
+  await downloadCsv(
+    '/attendance/staff/export',
+    {
+      day: params.day,
+      date_from: params.dateFrom,
+      date_to: params.dateTo,
+      mark: params.mark || undefined,
+      q: params.q || undefined,
+      year_id: params.yearId,
+    },
+    'staff-attendance.csv',
+  )
+}
+
+export async function exportScores(classId: string, termId: string, subjectId: string): Promise<void> {
+  await downloadCsv(
+    '/marks/scores/export',
+    { class_id: classId, term_id: termId, subject_id: subjectId },
+    'scores.csv',
+  )
+}
+
+export async function exportReports(classId: string, termId: string, q: string): Promise<void> {
+  await downloadCsv(
+    '/marks/reports/export',
+    { class_id: classId, term_id: termId, q: q || undefined },
+    'reports.csv',
+  )
+}
+
 async function downloadPdf(
   path: string,
   params: Record<string, string>,
+  fallbackName: string,
+): Promise<void> {
+  await downloadFile(path, params, fallbackName)
+}
+
+export async function downloadCsv(
+  path: string,
+  params: Record<string, string | undefined>,
+  fallbackName: string,
+): Promise<void> {
+  await downloadFile(path, params, fallbackName)
+}
+
+async function downloadFile(
+  path: string,
+  params: Record<string, string | undefined>,
   fallbackName: string,
 ): Promise<void> {
   const response = await api.get<Blob>(path, { params, responseType: 'blob' })

@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ExportButton } from '@/components/export-button'
 import { Field } from '@/components/field'
 import { PageControls } from '@/components/page-controls'
 import { Badge } from '@/components/ui/badge'
@@ -34,6 +35,7 @@ import { formatWhen } from '@/features/platform/format'
 import {
   createStaff,
   deleteStaff,
+  exportStaff,
   fetchAcademics,
   fetchStaff,
   getErrorMessage,
@@ -153,6 +155,7 @@ export function StaffPage() {
             aria-label="Search staff"
             className="w-56"
           />
+          <ExportButton onExport={() => exportStaff(q)} />
           <Button type="button" onClick={() => setCreating(true)}>
             Add Staff
           </Button>

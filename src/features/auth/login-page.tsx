@@ -114,6 +114,12 @@ export function LoginPage() {
               <Button type="submit" size="lg" className="w-full" disabled={mutation.isPending}>
                 {mutation.isPending ? 'Signing in…' : 'Sign in'}
               </Button>
+              <Link
+                to={schoolPath('/forgot-password')}
+                className="text-center text-sm underline-offset-4 hover:underline"
+              >
+                Forgot password?
+              </Link>
             </form>
           </CardContent>
         </Card>
