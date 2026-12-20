@@ -147,7 +147,7 @@ export function ImportStudentsDialog({
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            Use Male or Female for sex, and a date like 2018-03-12. Class, guardian, and phone can stay empty.
+            Use Male or Female for sex, a date like 2018-03-12, and the class name. Guardian and phone can stay empty.
           </p>
         )}
       </div>

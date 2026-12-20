@@ -352,6 +352,11 @@ export interface StudentInput {
   admission_number: string
 }
 
+export interface StudentCreateInput extends StudentInput {
+  class_id?: string | null
+  section_id?: string | null
+}
+
 export interface GuardianInput {
   full_name: string
   phone_number: string
@@ -453,7 +458,7 @@ export async function fetchStudent(studentId: string, yearId = ''): Promise<Stud
   return data
 }
 
-export async function createStudent(input: StudentInput): Promise<Student> {
+export async function createStudent(input: StudentCreateInput): Promise<Student> {
   const { data } = await api.post<Student>('/students', input)
   return data
 }

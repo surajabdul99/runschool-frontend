@@ -38,6 +38,7 @@ import {
   STUDENT_PAGE_SIZE,
   createStudent,
   exportStudents,
+  fetchAcademics,
   fetchPromotionSummary,
   fetchStudentSummary,
   fetchStudents,
@@ -59,6 +60,8 @@ const studentSchema = z.object({
   sex: z.enum(sexes, { error: 'Choose sex' }),
   dateOfBirth: z.string(),
   admissionNumber: z.string().trim().min(1, 'Enter an admission number').max(20, 'Use 20 characters or fewer'),
+  classId: z.string(),
+  sectionId: z.string(),
 })
 
 type StudentValues = z.infer<typeof studentSchema>
@@ -402,10 +405,21 @@ export function StudentFormDialog({
   onCreated?: (studentId: string) => void
 }) {
   const queryClient = useQueryClient()
+  const token = useAuthStore((state) => state.token)
+  const schoolSlug = resolveSchoolSlug()
+  const creating = student === null
+  const academicsQuery = useQuery({
+    queryKey: ['school', 'academics', schoolSlug],
+    queryFn: fetchAcademics,
+    enabled: Boolean(creating && open && token && schoolSlug),
+  })
+  const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
   const form = useForm<StudentValues>({
     resolver: zodResolver(studentSchema),
     defaultValues: studentValues(student),
   })
+  const selectedClass = academicsQuery.data?.classes.find((item) => item.id === form.watch('classId'))
+  const sections = selectedClass?.sections ?? []
   const mutation = useMutation({
     mutationFn: (values: StudentValues) => {
       const input = {
@@ -416,7 +430,11 @@ export function StudentFormDialog({
         admission_number: values.admissionNumber.trim(),
       }
       if (student) return updateStudent(student.id, input)
-      return createStudent(input)
+      return createStudent({
+        ...input,
+        class_id: currentYear ? values.classId : null,
+        section_id: sections.length > 0 ? values.sectionId : null,
+      })
     },
     onSuccess: async (saved) => {
       onOpenChange(false)
@@ -439,16 +457,34 @@ export function StudentFormDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={student ? 'Update Student' : 'Add Student'}
-      description="The admission number is the one the school already uses."
+      description={
+        student
+          ? 'The admission number is the one the school already uses.'
+          : academicsQuery.isPending
+            ? 'The admission number is the one the school already uses.'
+            : currentYear
+              ? `The student joins a class for ${currentYear.name}.`
+              : 'Set a current academic year to place the student in a class.'
+      }
       error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
-      pending={mutation.isPending}
+      pending={mutation.isPending || (creating && academicsQuery.isPending)}
       actionLabel={student ? 'Update Student' : 'Add Student'}
       formId="student-form"
     >
       <form
         id="student-form"
         className="flex flex-col gap-4"
-        onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+        onSubmit={form.handleSubmit((values) => {
+          if (creating && currentYear && !values.classId) {
+            form.setError('classId', { message: 'Choose a class.' })
+            return
+          }
+          if (creating && sections.length > 0 && !values.sectionId) {
+            form.setError('sectionId', { message: 'Choose a section.' })
+            return
+          }
+          mutation.mutate(values)
+        })}
       >
         <Field label="First name" htmlFor="student-first-name" error={form.formState.errors.firstName?.message}>
           <Input id="student-first-name" autoComplete="off" {...form.register('firstName')} />
@@ -475,6 +511,36 @@ export function StudentFormDialog({
         >
           <Input id="student-admission" autoComplete="off" {...form.register('admissionNumber')} />
         </Field>
+        {creating && currentYear ? (
+          <>
+            <Field label="Class" htmlFor="student-class" error={form.formState.errors.classId?.message}>
+              <Select
+                id="student-class"
+                value={form.watch('classId')}
+                invalid={Boolean(form.formState.errors.classId)}
+                onValueChange={(value) => {
+                  form.setValue('classId', value, { shouldValidate: true })
+                  form.setValue('sectionId', '')
+                }}
+                options={(academicsQuery.data?.classes ?? []).map((item) => ({
+                  value: item.id,
+                  label: item.name,
+                }))}
+              />
+            </Field>
+            {sections.length > 0 ? (
+              <Field label="Section" htmlFor="student-section" error={form.formState.errors.sectionId?.message}>
+                <Select
+                  id="student-section"
+                  value={form.watch('sectionId')}
+                  invalid={Boolean(form.formState.errors.sectionId)}
+                  onValueChange={(value) => form.setValue('sectionId', value, { shouldValidate: true })}
+                  options={sections.map((section) => ({ value: section.id, label: section.label }))}
+                />
+              </Field>
+            ) : null}
+          </>
+        ) : null}
       </form>
     </AppDialog>
   )
@@ -493,5 +559,7 @@ function studentValues(student: {
     sex: student?.sex ?? 'MALE',
     dateOfBirth: student?.date_of_birth ?? '',
     admissionNumber: student?.admission_number ?? '',
+    classId: '',
+    sectionId: '',
   }
 }
