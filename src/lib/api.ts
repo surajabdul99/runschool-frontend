@@ -292,6 +292,8 @@ export interface Student {
   sex: Sex
   date_of_birth: string | null
   admission_number: string
+  unenrolled_on: string | null
+  unenrollment_reason: string | null
   created_at: string
 }
 
@@ -303,8 +305,20 @@ export interface StudentListItem extends Student {
 export interface StudentSummary {
   total: number
   unplaced: number
+  unenrolled: number
   classes: { class_id: string; name: string; count: number }[]
 }
+
+export const UNENROLLMENT_REASONS = [
+  'Behavior Reasons',
+  'Low Attendance',
+  'Academic Reasons',
+  'Health Reasons',
+  'Disciplinary Reasons',
+  'Nonpayment of Fees',
+  'Graduated',
+  'Others',
+] as const
 
 export interface Guardian {
   id: string
@@ -352,6 +366,7 @@ export async function fetchStudents(
   unplaced = false,
   pageSize = STUDENT_PAGE_SIZE,
   yearId = '',
+  status = '',
 ): Promise<Page<StudentListItem>> {
   const { data } = await api.get<Page<StudentListItem>>('/students', {
     params: {
@@ -361,6 +376,7 @@ export async function fetchStudents(
       class_id: classId || undefined,
       unplaced: unplaced || undefined,
       year_id: yearId || undefined,
+      status: status || undefined,
     },
   })
   return data
@@ -449,6 +465,26 @@ export async function updateStudent(studentId: string, input: StudentInput): Pro
 
 export async function deleteStudent(studentId: string): Promise<void> {
   await api.delete(`/students/${studentId}`)
+}
+
+export async function unenrollStudent(
+  studentId: string,
+  input: { reason: string; unenrolled_on: string },
+): Promise<Student> {
+  const { data } = await api.post<Student>(`/students/${studentId}/unenroll`, input)
+  return data
+}
+
+export async function reenrollStudent(
+  studentId: string,
+  classId: string,
+  sectionId: string | null,
+): Promise<Student> {
+  const { data } = await api.post<Student>(`/students/${studentId}/reenroll`, {
+    class_id: classId,
+    section_id: sectionId,
+  })
+  return data
 }
 
 export async function createGuardian(studentId: string, input: GuardianInput): Promise<Guardian> {
@@ -985,6 +1021,7 @@ export async function exportStudents(
   classId: string,
   unplaced: boolean,
   yearId?: string,
+  status?: string,
 ): Promise<void> {
   await downloadCsv(
     '/students/export',
@@ -993,6 +1030,7 @@ export async function exportStudents(
       class_id: classId || undefined,
       unplaced: unplaced ? 'true' : undefined,
       year_id: yearId,
+      status: status || undefined,
     },
     'students.csv',
   )

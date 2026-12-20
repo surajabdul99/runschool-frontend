@@ -38,6 +38,8 @@ import {
   type GuardianRelationship,
 } from '@/lib/api'
 import { ReportCardSection } from '@/features/marks/report-card'
+import { ReenrollDialog } from '@/features/students/reenroll-dialog'
+import { UnenrollDialog } from '@/features/students/unenroll-dialog'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
@@ -86,6 +88,8 @@ export function StudentDetailPage() {
   const schoolSlug = resolveSchoolSlug()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [unenrolling, setUnenrolling] = useState(false)
+  const [reenrolling, setReenrolling] = useState(false)
   const canManage = canManageAcademics(user?.role) && canOpenPage(user, 'students')
   const canView = canOpenPage(user, 'students')
   const canReadFees = user?.role === 'PROPRIETOR' && canOpenPage(user, 'fee_billing')
@@ -153,9 +157,12 @@ export function StudentDetailPage() {
                 {student.last_name.slice(0, 1)}
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-[560] tracking-tight">
-                  {student.first_name} {student.last_name}
-                </h1>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 className="truncate text-lg font-[560] tracking-tight">
+                    {student.first_name} {student.last_name}
+                  </h1>
+                  {student.unenrolled_on ? <Badge variant="secondary">Unenrolled</Badge> : null}
+                </div>
                 <p className="truncate text-sm text-muted-foreground">
                   {detail.enrollment
                     ? `${detail.enrollment.class_name}${detail.enrollment.section_label ? ` ${detail.enrollment.section_label}` : ''}`
@@ -166,7 +173,12 @@ export function StudentDetailPage() {
             </div>
             {canManage ? (
               <div className="flex items-center gap-2 print:hidden">
-                <Button type="button" onClick={() => setEditing(true)}>
+                {student.unenrolled_on && isCurrentYear ? (
+                  <Button type="button" onClick={() => setReenrolling(true)}>
+                    Re-enroll
+                  </Button>
+                ) : null}
+                <Button type="button" variant={student.unenrolled_on ? 'outline' : 'default'} onClick={() => setEditing(true)}>
                   Edit
                 </Button>
                 <DropdownMenu>
@@ -176,6 +188,9 @@ export function StudentDetailPage() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
+                    {isCurrentYear && !student.unenrolled_on ? (
+                      <DropdownMenuItem onSelect={() => setUnenrolling(true)}>Unenroll</DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
                       Delete
                     </DropdownMenuItem>
@@ -221,6 +236,12 @@ export function StudentDetailPage() {
                     }
                   />
                   <DetailItem label="Academic year" value={detail.enrollment?.year_name ?? '—'} />
+                  {student.unenrolled_on ? (
+                    <>
+                      <DetailItem label="Left" value={formatDate(student.unenrolled_on)} />
+                      <DetailItem label="Reason" value={student.unenrollment_reason ?? '—'} />
+                    </>
+                  ) : null}
                 </div>
               </section>
               <PlacementCard
@@ -228,7 +249,7 @@ export function StudentDetailPage() {
                 classId={detail.enrollment?.class_id ?? ''}
                 sectionId={detail.enrollment?.section_id ?? ''}
                 placed={detail.enrollment !== null}
-                canEdit={canManage && isCurrentYear}
+                canEdit={canManage && isCurrentYear && !student.unenrolled_on}
                 yearName={detail.enrollment?.year_name ?? ''}
               />
             </div>
@@ -241,6 +262,19 @@ export function StudentDetailPage() {
             <ReportCardSection studentId={student.id} initialTermId={params.get('term') ?? ''} />
           ) : null}
           <StudentFormDialog student={student} open={editing} onOpenChange={setEditing} />
+          <UnenrollDialog
+            studentId={student.id}
+            studentName={`${student.first_name} ${student.last_name}`}
+            open={unenrolling}
+            onOpenChange={setUnenrolling}
+            canReadFees={canReadFees}
+          />
+          <ReenrollDialog
+            studentId={student.id}
+            studentName={`${student.first_name} ${student.last_name}`}
+            open={reenrolling}
+            onOpenChange={setReenrolling}
+          />
           <ConfirmDialog
             open={deleting}
             title={`Delete ${student.first_name} ${student.last_name}?`}

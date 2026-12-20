@@ -30,6 +30,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate } from '@/features/academics/dates'
+import { ReenrollDialog } from '@/features/students/reenroll-dialog'
+import { UnenrollDialog } from '@/features/students/unenroll-dialog'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import {
   STUDENT_PAGE_SIZE,
@@ -73,17 +75,30 @@ export function StudentsPage() {
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<StudentListItem | null>(null)
+  const [unenrolling, setUnenrolling] = useState<StudentListItem | null>(null)
+  const [reenrolling, setReenrolling] = useState<StudentListItem | null>(null)
   const page = Math.max(1, Number(params.get('page')) || 1)
   const q = params.get('q') ?? ''
   const classId = params.get('class') ?? ''
   const unplaced = params.get('unplaced') === '1'
+  const unenrolled = params.get('status') === 'unenrolled'
   const [draft, setDraft] = useState(q)
   const canManage = canManageAcademics(user?.role) && canOpenPage(user, 'students')
   const canView = canOpenPage(user, 'students')
-  const { year, yearId } = useViewingYear()
+  const canReadFees = user?.role === 'PROPRIETOR' && canOpenPage(user, 'fee_billing')
+  const { year, yearId, isCurrentYear } = useViewingYear()
   const studentsQuery = useQuery({
-    queryKey: ['school', 'students', schoolSlug, page, q, classId, unplaced, yearId],
-    queryFn: () => fetchStudents(page, q, classId, unplaced, STUDENT_PAGE_SIZE, yearId),
+    queryKey: ['school', 'students', schoolSlug, page, q, classId, unplaced, unenrolled, yearId],
+    queryFn: () =>
+      fetchStudents(
+        page,
+        q,
+        classId,
+        unplaced,
+        STUDENT_PAGE_SIZE,
+        yearId,
+        unenrolled ? 'unenrolled' : '',
+      ),
     enabled: Boolean(token && schoolSlug && canView),
   })
   const summaryQuery = useQuery({
@@ -117,19 +132,21 @@ export function StudentsPage() {
     setParams(updated)
   }
 
-  function setClassFilter(nextClass: string, nextUnplaced: boolean) {
+  function setClassFilter(nextClass: string, nextUnplaced: boolean, nextUnenrolled = false) {
     const updated = new URLSearchParams(params)
     if (nextClass) updated.set('class', nextClass)
     else updated.delete('class')
     if (nextUnplaced) updated.set('unplaced', '1')
     else updated.delete('unplaced')
+    if (nextUnenrolled) updated.set('status', 'unenrolled')
+    else updated.delete('status')
     updated.set('page', '1')
     setParams(updated)
   }
 
   const summary = summaryQuery.data
-  const filtered = Boolean(q || classId || unplaced)
-  const emptySchool = summary?.total === 0 && !filtered
+  const filtered = Boolean(q || classId || unplaced || unenrolled)
+  const emptySchool = summary?.total === 0 && (summary?.unenrolled ?? 0) === 0 && !filtered
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -150,7 +167,7 @@ export function StudentsPage() {
           />
           <ExportButton
             disabled={!year}
-            onExport={() => exportStudents(q, classId, unplaced, yearId)}
+            onExport={() => exportStudents(q, classId, unplaced, yearId, unenrolled ? 'unenrolled' : '')}
           />
           {canManage ? (
             <>
@@ -191,18 +208,35 @@ export function StudentsPage() {
         onCreated={(studentId) => navigate(schoolPath(`/students/${studentId}`))}
       />
       <StudentFormDialog student={editing} open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} />
+      {unenrolling ? (
+        <UnenrollDialog
+          studentId={unenrolling.id}
+          studentName={`${unenrolling.first_name} ${unenrolling.last_name}`}
+          open
+          onOpenChange={(open) => !open && setUnenrolling(null)}
+          canReadFees={canReadFees}
+        />
+      ) : null}
+      {reenrolling ? (
+        <ReenrollDialog
+          studentId={reenrolling.id}
+          studentName={`${reenrolling.first_name} ${reenrolling.last_name}`}
+          open
+          onOpenChange={(open) => !open && setReenrolling(null)}
+        />
+      ) : null}
       {summary ? (
         <div className="flex gap-2 overflow-x-auto pb-1">
           <ClassChip
             label={`All (${summary.total})`}
-            active={!classId && !unplaced}
+            active={!classId && !unplaced && !unenrolled}
             onClick={() => setClassFilter('', false)}
           />
           {summary.classes.map((item) => (
             <ClassChip
               key={item.class_id}
               label={`${item.name} (${item.count})`}
-              active={classId === item.class_id}
+              active={!unenrolled && classId === item.class_id}
               disabled={item.count === 0}
               onClick={() => setClassFilter(item.class_id, false)}
             />
@@ -215,6 +249,12 @@ export function StudentsPage() {
               onClick={() => setClassFilter('', true)}
             />
           ) : null}
+          <ClassChip
+            label={`Unenrolled (${summary.unenrolled})`}
+            active={unenrolled}
+            disabled={summary.unenrolled === 0}
+            onClick={() => setClassFilter('', false, true)}
+          />
         </div>
       ) : null}
       {studentsQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
@@ -261,13 +301,15 @@ export function StudentsPage() {
                 <TableHead>Class</TableHead>
                 <TableHead>Mobile</TableHead>
                 <TableHead>Date of birth</TableHead>
+                {unenrolled ? <TableHead>Left</TableHead> : null}
+                {unenrolled ? <TableHead>Reason</TableHead> : null}
                 <TableHead className="w-12">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {studentsQuery.data.items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-muted-foreground">
+                  <TableCell colSpan={unenrolled ? 9 : 7} className="text-muted-foreground">
                     No student matches this search.
                   </TableCell>
                 </TableRow>
@@ -286,6 +328,10 @@ export function StudentsPage() {
                     <TableCell>{student.placement ?? 'Not placed'}</TableCell>
                     <TableCell>{student.guardian_phone ?? '—'}</TableCell>
                     <TableCell>{student.date_of_birth ? formatDate(student.date_of_birth) : '—'}</TableCell>
+                    {unenrolled ? (
+                      <TableCell>{student.unenrolled_on ? formatDate(student.unenrolled_on) : '—'}</TableCell>
+                    ) : null}
+                    {unenrolled ? <TableCell>{student.unenrollment_reason ?? '—'}</TableCell> : null}
                     <TableCell onClick={(event) => event.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -299,6 +345,12 @@ export function StudentsPage() {
                           </DropdownMenuItem>
                           {canManage ? (
                             <DropdownMenuItem onSelect={() => setEditing(student)}>Edit</DropdownMenuItem>
+                          ) : null}
+                          {canManage && isCurrentYear && !student.unenrolled_on ? (
+                            <DropdownMenuItem onSelect={() => setUnenrolling(student)}>Unenroll</DropdownMenuItem>
+                          ) : null}
+                          {canManage && isCurrentYear && student.unenrolled_on ? (
+                            <DropdownMenuItem onSelect={() => setReenrolling(student)}>Re-enroll</DropdownMenuItem>
                           ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
