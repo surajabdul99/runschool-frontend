@@ -1058,6 +1058,84 @@ export async function saveAttendanceRoll(input: {
   return data
 }
 
+export interface AttendanceInsightDay {
+  day: string
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+}
+
+export interface AttendanceInsightClass {
+  class_id: string
+  name: string
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+  attendance_rate: number | null
+}
+
+export interface AttendanceInsightStudent {
+  student_id: string
+  full_name: string
+  admission_number: string
+  class_id: string
+  class_name: string
+  present: number
+  absent: number
+  unmarked: number
+}
+
+export interface AttendanceInsightStaffPerson {
+  user_id: string
+  full_name: string
+  role: string
+  present: number
+  absent: number
+  unmarked: number
+}
+
+export interface AttendanceInsightStaff {
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+  people: AttendanceInsightStaffPerson[]
+}
+
+export interface AttendanceInsights {
+  year_name: string
+  date_from: string
+  date_to: string
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+  attendance_rate: number | null
+  days: AttendanceInsightDay[]
+  classes: AttendanceInsightClass[]
+  students: AttendanceInsightStudent[]
+  staff: AttendanceInsightStaff | null
+}
+
+export async function fetchAttendanceInsights(input: {
+  date_from: string
+  date_to: string
+  class_id?: string
+  year_id?: string
+}): Promise<AttendanceInsights> {
+  const { data } = await api.get<AttendanceInsights>('/attendance/insights', {
+    params: {
+      date_from: input.date_from,
+      date_to: input.date_to,
+      class_id: input.class_id || undefined,
+      year_id: input.year_id || undefined,
+    },
+  })
+  return data
+}
+
 export async function fetchAttendanceHistory(input: {
   date_from: string
   date_to: string
