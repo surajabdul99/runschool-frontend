@@ -22,11 +22,16 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import {
+  createDiscount,
   createPayment,
+  deleteDiscount,
   deletePayment,
+  downloadPaymentReceipt,
   fetchBill,
+  getDownloadErrorMessage,
   getErrorMessage,
   type BillLineView,
+  type DiscountRecord,
   type PaymentMethod,
   type PaymentRecord,
 } from '@/lib/api'
@@ -47,7 +52,15 @@ const paymentSchema = z.object({
   note: z.string().max(200, 'Use 200 characters or fewer'),
 })
 
+const discountSchema = z.object({
+  feeName: z.string().min(1, 'Choose a fee'),
+  amount: z.string().trim().min(1, 'Enter an amount'),
+  appliedOn: z.string().min(1, 'Choose a date'),
+  note: z.string().max(200, 'Use 200 characters or fewer'),
+})
+
 type PaymentValues = z.infer<typeof paymentSchema>
+type DiscountValues = z.infer<typeof discountSchema>
 
 export function BillDetailPage() {
   const user = useAuthStore((state) => state.user)
@@ -55,7 +68,10 @@ export function BillDetailPage() {
   const { billId = '' } = useParams()
   const schoolSlug = resolveSchoolSlug()
   const [paying, setPaying] = useState(false)
+  const [discounting, setDiscounting] = useState(false)
   const [removing, setRemoving] = useState<PaymentRecord | null>(null)
+  const [removingDiscount, setRemovingDiscount] = useState<DiscountRecord | null>(null)
+  const [receiptError, setReceiptError] = useState('')
   const canRead = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
   const queryClient = useQueryClient()
   const billQuery = useQuery({
@@ -69,6 +85,17 @@ export function BillDetailPage() {
       setRemoving(null)
       await queryClient.invalidateQueries({ queryKey: ['school', 'fees', 'bills'] })
     },
+  })
+  const removeDiscountMutation = useMutation({
+    mutationFn: (discount: DiscountRecord) => deleteDiscount(billId, discount.id),
+    onSuccess: async () => {
+      setRemovingDiscount(null)
+      await queryClient.invalidateQueries({ queryKey: ['school', 'fees', 'bills'] })
+    },
+  })
+  const receiptMutation = useMutation({
+    mutationFn: (payment: PaymentRecord) => downloadPaymentReceipt(billId, payment.id),
+    onError: async (error) => setReceiptError(await getDownloadErrorMessage(error)),
   })
 
   if (!canRead) return <Navigate to={schoolPath('/dashboard')} replace />
@@ -108,11 +135,16 @@ export function BillDetailPage() {
                 </p>
               </div>
             </div>
-            <Button type="button" disabled={bill.balance === 0} onClick={() => setPaying(true)}>
-              Collect Fee
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" disabled={bill.balance === 0} onClick={() => setDiscounting(true)}>
+                Apply discount
+              </Button>
+              <Button type="button" disabled={bill.balance === 0} onClick={() => setPaying(true)}>
+                Collect Fee
+              </Button>
+            </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Summary
               label="Current term"
               value={`Term ${bill.current_term}`}
@@ -123,6 +155,11 @@ export function BillDetailPage() {
               label="To collect now"
               value={formatCedis(bill.due_now)}
               hint="This term, plus anything still owed from an earlier term"
+            />
+            <Summary
+              label="Discounted"
+              value={formatCedis(bill.discounted)}
+              hint="Waived on this bill. This is not cash collected."
             />
             <Summary
               label="Still to pay"
@@ -136,13 +173,20 @@ export function BillDetailPage() {
               <h2 className="text-sm font-medium">Fee transactions</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Paid {formatCedis(bill.paid)} of {formatCedis(bill.total)}.
+                {bill.discounted > 0 ? ` Discounted ${formatCedis(bill.discounted)}.` : ''}
               </p>
             </div>
+            {receiptError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {receiptError}
+              </p>
+            ) : null}
             <div className="overflow-hidden rounded-xl border">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/60 hover:bg-muted/60">
                     <TableHead>Date</TableHead>
+                    <TableHead>Receipt</TableHead>
                     <TableHead>Fee</TableHead>
                     <TableHead>Method</TableHead>
                     <TableHead>Amount</TableHead>
@@ -152,7 +196,7 @@ export function BillDetailPage() {
                 <TableBody>
                   {bill.payments.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-muted-foreground">
+                      <TableCell colSpan={6} className="text-muted-foreground">
                         No payments yet.
                       </TableCell>
                     </TableRow>
@@ -160,6 +204,7 @@ export function BillDetailPage() {
                     bill.payments.map((payment) => (
                       <TableRow key={payment.id}>
                         <TableCell>{formatDate(payment.paid_on)}</TableCell>
+                        <TableCell>{payment.receipt_number ?? '—'}</TableCell>
                         <TableCell>
                           {payment.fee_name}
                           {payment.note ? <p className="text-xs text-muted-foreground">{payment.note}</p> : null}
@@ -167,7 +212,71 @@ export function BillDetailPage() {
                         <TableCell>{payment.method === 'CASH' ? 'Cash' : 'Bank'}</TableCell>
                         <TableCell className="font-medium">{formatCedis(payment.amount)}</TableCell>
                         <TableCell>
-                          <Button type="button" variant="outline" size="sm" onClick={() => setRemoving(payment)}>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={receiptMutation.isPending}
+                              onClick={() => {
+                                setReceiptError('')
+                                receiptMutation.mutate(payment)
+                              }}
+                            >
+                              Receipt
+                            </Button>
+                            <Button type="button" variant="outline" size="sm" onClick={() => setRemoving(payment)}>
+                              Remove
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </section>
+          <section className="flex flex-col gap-3">
+            <div>
+              <h2 className="text-sm font-medium">Discounts</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                A discount clears the oldest unpaid term of that fee, the same way a payment does.
+              </p>
+            </div>
+            <div className="overflow-hidden rounded-xl border">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/60 hover:bg-muted/60">
+                    <TableHead>Date</TableHead>
+                    <TableHead>Fee</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {bill.discounts.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-muted-foreground">
+                        No discounts yet.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    bill.discounts.map((discount) => (
+                      <TableRow key={discount.id}>
+                        <TableCell>{formatDate(discount.applied_on)}</TableCell>
+                        <TableCell>
+                          {discount.fee_name}
+                          {discount.note ? <p className="text-xs text-muted-foreground">{discount.note}</p> : null}
+                        </TableCell>
+                        <TableCell className="font-medium">{formatCedis(discount.amount)}</TableCell>
+                        <TableCell>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setRemovingDiscount(discount)}
+                          >
                             Remove
                           </Button>
                         </TableCell>
@@ -179,6 +288,7 @@ export function BillDetailPage() {
             </div>
           </section>
           <PaymentDialog billId={bill.id} lines={bill.lines} open={paying} onOpenChange={setPaying} />
+          <DiscountDialog billId={bill.id} lines={bill.lines} open={discounting} onOpenChange={setDiscounting} />
           <ConfirmDialog
             open={removing !== null}
             title="Remove this payment?"
@@ -189,6 +299,17 @@ export function BillDetailPage() {
             error={removeMutation.isError ? getErrorMessage(removeMutation.error) : undefined}
             onConfirm={() => removing && removeMutation.mutate(removing)}
             onOpenChange={(open) => !open && setRemoving(null)}
+          />
+          <ConfirmDialog
+            open={removingDiscount !== null}
+            title="Remove this discount?"
+            description="The amount goes back onto that fee."
+            confirmLabel="Remove"
+            destructive
+            pending={removeDiscountMutation.isPending}
+            error={removeDiscountMutation.isError ? getErrorMessage(removeDiscountMutation.error) : undefined}
+            onConfirm={() => removingDiscount && removeDiscountMutation.mutate(removingDiscount)}
+            onOpenChange={(open) => !open && setRemovingDiscount(null)}
           />
         </>
       ) : null}
@@ -433,6 +554,92 @@ function PaymentDialog({
         </Field>
         <Field label="Note" htmlFor="payment-note" error={form.formState.errors.note?.message}>
           <Input id="payment-note" autoComplete="off" {...form.register('note')} />
+        </Field>
+      </form>
+    </AppDialog>
+  )
+}
+
+function DiscountDialog({
+  billId,
+  lines,
+  open,
+  onOpenChange,
+}: {
+  billId: string
+  lines: BillLineView[]
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const queryClient = useQueryClient()
+  const balances = new Map<string, number>()
+  for (const line of lines) balances.set(line.fee_name, (balances.get(line.fee_name) ?? 0) + line.balance)
+  const feeOptions = [...balances.entries()]
+    .filter(([, balance]) => balance > 0)
+    .map(([name, balance]) => ({
+      value: name,
+      label: `${name} · ${formatCedis(balance)} still to pay this year`,
+    }))
+  const form = useForm<DiscountValues>({
+    resolver: zodResolver(discountSchema),
+    defaultValues: { feeName: '', amount: '', appliedOn: '', note: '' },
+  })
+  const mutation = useMutation({
+    mutationFn: (values: DiscountValues) => {
+      const pesewas = cedisToPesewas(values.amount)
+      if (pesewas === null) {
+        form.setError('amount', { message: 'Enter an amount in cedis, such as 80.00.' })
+        return Promise.reject(new Error('invalid amount'))
+      }
+      return createDiscount(billId, {
+        amount: pesewas,
+        applied_on: values.appliedOn,
+        fee_name: values.feeName,
+        note: values.note.trim(),
+      })
+    },
+    onSuccess: async () => {
+      onOpenChange(false)
+      form.reset({ feeName: '', amount: '', appliedOn: '', note: '' })
+      await queryClient.invalidateQueries({ queryKey: ['school', 'fees', 'bills'] })
+    },
+  })
+
+  return (
+    <AppDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Apply discount"
+      description="The amount beside each fee is what is still owed for the whole year. The discount clears the oldest unpaid term of that fee first."
+      error={mutation.isError && !form.formState.errors.amount ? getErrorMessage(mutation.error) : undefined}
+      pending={mutation.isPending}
+      actionLabel="Save discount"
+      formId="apply-discount"
+      size="sm"
+    >
+      <form
+        id="apply-discount"
+        className="flex flex-col gap-4"
+        onSubmit={form.handleSubmit((values) => mutation.mutate(values))}
+      >
+        <Field label="Fee" htmlFor="discount-fee" error={form.formState.errors.feeName?.message}>
+          <Select
+            id="discount-fee"
+            value={form.watch('feeName')}
+            onValueChange={(value) => form.setValue('feeName', value)}
+            placeholder="Choose a fee"
+            options={feeOptions}
+            invalid={Boolean(form.formState.errors.feeName)}
+          />
+        </Field>
+        <Field label="Amount (GHS)" htmlFor="discount-amount" error={form.formState.errors.amount?.message}>
+          <Input id="discount-amount" inputMode="decimal" {...form.register('amount')} />
+        </Field>
+        <Field label="Date" htmlFor="discount-date" error={form.formState.errors.appliedOn?.message}>
+          <Input id="discount-date" type="date" {...form.register('appliedOn')} />
+        </Field>
+        <Field label="Note" htmlFor="discount-note" error={form.formState.errors.note?.message}>
+          <Input id="discount-note" autoComplete="off" {...form.register('note')} />
         </Field>
       </form>
     </AppDialog>

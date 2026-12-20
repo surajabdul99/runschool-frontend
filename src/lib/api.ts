@@ -553,6 +553,16 @@ export interface PaymentRecord {
   paid_on: string
   fee_name: string
   note: string
+  receipt_number: string | null
+  created_at: string
+}
+
+export interface DiscountRecord {
+  id: string
+  amount: number
+  applied_on: string
+  fee_name: string
+  note: string
   created_at: string
 }
 
@@ -565,11 +575,13 @@ export interface BillDetail {
   current_term: number
   total: number
   paid: number
+  discounted: number
   balance: number
   due_now: number
   later: number
   lines: BillLineView[]
   payments: PaymentRecord[]
+  discounts: DiscountRecord[]
 }
 
 export interface GenerateBillsResult {
@@ -588,7 +600,9 @@ export interface TransactionItem {
   placement: string | null
   fee_name: string
   amount: number
-  method: PaymentMethod
+  method: PaymentMethod | null
+  kind: 'PAYMENT' | 'DISCOUNT'
+  receipt_number: string | null
   paid_on: string
   note: string
 }
@@ -596,6 +610,7 @@ export interface TransactionItem {
 export interface TransactionsScreen {
   year_name: string | null
   collected: number
+  discounted: number
   classes: { class_id: string; name: string; count: number }[]
   fee_names: string[]
   items: TransactionItem[]
@@ -711,6 +726,22 @@ export async function createPayment(
 
 export async function deletePayment(billId: string, paymentId: string): Promise<void> {
   await api.delete(`/fees/bills/${billId}/payments/${paymentId}`)
+}
+
+export async function createDiscount(
+  billId: string,
+  input: { amount: number; applied_on: string; fee_name: string; note: string },
+): Promise<DiscountRecord> {
+  const { data } = await api.post<DiscountRecord>(`/fees/bills/${billId}/discounts`, input)
+  return data
+}
+
+export async function deleteDiscount(billId: string, discountId: string): Promise<void> {
+  await api.delete(`/fees/bills/${billId}/discounts/${discountId}`)
+}
+
+export async function downloadPaymentReceipt(billId: string, paymentId: string): Promise<void> {
+  await downloadPdf(`/fees/bills/${billId}/payments/${paymentId}/receipt`, {}, 'receipt.pdf')
 }
 
 export interface SchoolSubject {
@@ -1036,6 +1067,89 @@ export async function fetchAttendanceHistory(input: {
       q: input.q || undefined,
       year_id: input.year_id || undefined,
     },
+  })
+  return data
+}
+
+export interface StaffAttendancePerson {
+  user_id: string
+  full_name: string
+  role: string
+  mark: AttendanceMark | null
+  check_in: string | null
+  check_out: string | null
+}
+
+export interface StaffAttendanceRoll {
+  day: string
+  year_name: string
+  present: number
+  absent: number
+  unmarked: number
+  items: StaffAttendancePerson[]
+}
+
+export interface StaffAttendanceHistoryItem {
+  id: string
+  user_id: string
+  full_name: string
+  role: string
+  day: string
+  mark: AttendanceMark
+  check_in: string | null
+  check_out: string | null
+}
+
+export interface StaffAttendanceHistory {
+  items: StaffAttendanceHistoryItem[]
+  total: number
+}
+
+export async function fetchStaffAttendanceRoll(day: string, yearId = ''): Promise<StaffAttendanceRoll> {
+  const { data } = await api.get<StaffAttendanceRoll>('/attendance/staff', {
+    params: { day, year_id: yearId || undefined },
+  })
+  return data
+}
+
+export async function saveStaffAttendanceRoll(input: {
+  day: string
+  entries: {
+    user_id: string
+    mark: AttendanceMark
+    check_in: string | null
+    check_out: string | null
+  }[]
+}): Promise<StaffAttendanceRoll> {
+  const { data } = await api.put<StaffAttendanceRoll>('/attendance/staff', input)
+  return data
+}
+
+export async function fetchStaffAttendanceHistory(input: {
+  date_from: string
+  date_to: string
+  mark?: AttendanceMark
+  q?: string
+  year_id?: string
+}): Promise<StaffAttendanceHistory> {
+  const { data } = await api.get<StaffAttendanceHistory>('/attendance/staff/history', {
+    params: {
+      date_from: input.date_from,
+      date_to: input.date_to,
+      mark: input.mark,
+      q: input.q || undefined,
+      year_id: input.year_id || undefined,
+    },
+  })
+  return data
+}
+
+export async function fetchStaffAttendanceSummary(
+  day: string,
+  yearId = '',
+): Promise<AttendanceDaySummary> {
+  const { data } = await api.get<AttendanceDaySummary>('/attendance/staff/summary', {
+    params: { day, year_id: yearId || undefined },
   })
   return data
 }

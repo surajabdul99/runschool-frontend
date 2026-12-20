@@ -9,6 +9,7 @@ import {
   fetchAcademicYear,
   fetchAcademics,
   fetchAttendanceSummary,
+  fetchStaffAttendanceSummary,
   fetchBills,
   fetchCurrentSchool,
   fetchScheme,
@@ -63,6 +64,11 @@ export function DashboardPage() {
     queryFn: () => fetchAttendanceSummary(today),
     enabled: Boolean(token && schoolSlug && canTeachStudents && currentYear),
   })
+  const staffAttendanceQuery = useQuery({
+    queryKey: ['school', 'attendance', 'staff', 'summary', schoolSlug, today],
+    queryFn: () => fetchStaffAttendanceSummary(today),
+    enabled: Boolean(token && schoolSlug && canManageAcademics && currentYear),
+  })
   const school = schoolQuery.data
   const currentTerm = yearQuery.data?.terms.find((term) => term.is_current)
   const nextSteps = nextStepLinks({
@@ -75,12 +81,16 @@ export function DashboardPage() {
     weightTotal: schemeQuery.data?.weight_total,
     pupilsToCollect: billsQuery.data?.pupils_to_collect,
     unmarkedToday: attendanceQuery.data?.unmarked,
+    unmarkedStaff: staffAttendanceQuery.data?.unmarked,
   })
   const shortcuts = [
     ...(canTeachStudents
       ? [
           { to: schoolPath('/students'), label: 'Students', hint: 'Find a student and open the record' },
           { to: schoolPath('/attendance'), label: 'Student attendance', hint: 'Mark today’s roll for a class' },
+          ...(canManageAcademics
+            ? [{ to: schoolPath('/attendance/staff'), label: 'Staff attendance', hint: 'Mark today’s staff roll' }]
+            : []),
           { to: schoolPath('/marks'), label: 'Score collection', hint: 'Enter marks for a class and subject' },
           ...(canManageAcademics
             ? [{ to: schoolPath('/marks/tests'), label: 'Setup tests', hint: 'Set this year’s tests and weights' }]
@@ -149,6 +159,13 @@ export function DashboardPage() {
             to={schoolPath('/attendance')}
           />
         ) : null}
+        {canManageAcademics ? (
+          <StatCard
+            label="Staff not marked"
+            value={staffAttendanceQuery.data ? staffAttendanceQuery.data.unmarked : '—'}
+            to={schoolPath('/attendance/staff')}
+          />
+        ) : null}
         {canReadFees ? (
           <StatCard
             label="To collect now"
@@ -204,6 +221,7 @@ function nextStepLinks({
   weightTotal,
   pupilsToCollect,
   unmarkedToday,
+  unmarkedStaff,
 }: {
   canManageAcademics: boolean
   canTeachStudents: boolean
@@ -214,6 +232,7 @@ function nextStepLinks({
   weightTotal: number | undefined
   pupilsToCollect: number | undefined
   unmarkedToday: number | undefined
+  unmarkedStaff: number | undefined
 }) {
   const steps: { to: string; label: string }[] = []
   if (canManageAcademics && !hasYear) {
@@ -226,6 +245,12 @@ function nextStepLinks({
     steps.push({
       to: schoolPath('/attendance'),
       label: `${unmarkedToday} ${unmarkedToday === 1 ? 'student is' : 'students are'} not marked for today`,
+    })
+  }
+  if (canManageAcademics && unmarkedStaff !== undefined && unmarkedStaff > 0) {
+    steps.push({
+      to: schoolPath('/attendance/staff'),
+      label: `${unmarkedStaff} ${unmarkedStaff === 1 ? 'staff member is' : 'staff members are'} not marked for today`,
     })
   }
   if (canManageAcademics && unplaced !== undefined && unplaced > 0) {

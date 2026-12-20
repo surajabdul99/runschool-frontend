@@ -24,6 +24,7 @@ import { BillsPage } from '@/features/fees/bills-page'
 import { FeesPage } from '@/features/fees/fees-page'
 import { TransactionsPage } from '@/features/fees/transactions-page'
 import { AttendancePage } from '@/features/attendance/attendance-page'
+import { StaffAttendancePage } from '@/features/attendance/staff-attendance-page'
 import { AcademicTestsPage } from '@/features/marks/academic-tests-page'
 import { ReportCardSetupPage } from '@/features/marks/report-card-setup-page'
 import { ReportsPage } from '@/features/marks/reports-page'
@@ -74,6 +75,7 @@ export function App() {
                       <Route path="/:schoolSlug/marks/reports" element={<ReportsPage />} />
                       <Route path="/:schoolSlug/marks/report-card" element={<ReportCardSetupPage />} />
                       <Route path="/:schoolSlug/attendance" element={<AttendancePage />} />
+                      <Route path="/:schoolSlug/attendance/staff" element={<StaffAttendancePage />} />
                       <Route path="/:schoolSlug/fees" element={<FeesPage />} />
                       <Route path="/:schoolSlug/fees/bills" element={<BillsPage />} />
                       <Route path="/:schoolSlug/fees/transactions" element={<TransactionsPage />} />
@@ -104,6 +106,7 @@ export function App() {
                       <Route path="/marks/reports" element={<ReportsPage />} />
                       <Route path="/marks/report-card" element={<ReportCardSetupPage />} />
                       <Route path="/attendance" element={<AttendancePage />} />
+                      <Route path="/attendance/staff" element={<StaffAttendancePage />} />
                       <Route path="/fees" element={<FeesPage />} />
                       <Route path="/fees/bills" element={<BillsPage />} />
                       <Route path="/fees/transactions" element={<TransactionsPage />} />

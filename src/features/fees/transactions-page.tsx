@@ -124,8 +124,9 @@ export function TransactionsPage() {
       ) : null}
       {screen ? (
         <>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <Summary label="Collected" value={formatCedis(screen.collected)} />
+            <Summary label="Discounted" value={formatCedis(screen.discounted)} />
             <Summary label="Transactions" value={String(screen.total)} />
           </div>
           <div className="flex flex-wrap items-end gap-3">
@@ -190,6 +191,7 @@ export function TransactionsPage() {
             <ClassChip label="All methods" active={!method} onClick={() => setFilter('method', '')} />
             <ClassChip label="Cash" active={method === 'CASH'} onClick={() => setFilter('method', 'CASH')} />
             <ClassChip label="Bank" active={method === 'BANK'} onClick={() => setFilter('method', 'BANK')} />
+            <ClassChip label="Discount" active={method === 'DISCOUNT'} onClick={() => setFilter('method', 'DISCOUNT')} />
           </div>
           <div className="overflow-hidden rounded-xl border">
             <Table>
@@ -201,13 +203,14 @@ export function TransactionsPage() {
                   <TableHead>Class</TableHead>
                   <TableHead>Fee</TableHead>
                   <TableHead>Method</TableHead>
+                  <TableHead>Receipt</TableHead>
                   <TableHead>Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {screen.items.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-muted-foreground">
+                    <TableCell colSpan={8} className="text-muted-foreground">
                       {q || classId || feeName || method || dateFrom || dateTo
                         ? 'No transaction matches this search.'
                         : 'No payments recorded this year.'}
@@ -228,7 +231,10 @@ export function TransactionsPage() {
                         {item.fee_name || '—'}
                         {item.note ? <p className="text-xs text-muted-foreground">{item.note}</p> : null}
                       </TableCell>
-                      <TableCell>{item.method === 'CASH' ? 'Cash' : 'Bank'}</TableCell>
+                      <TableCell>
+                        {item.kind === 'DISCOUNT' ? 'Discount' : item.method === 'CASH' ? 'Cash' : 'Bank'}
+                      </TableCell>
+                      <TableCell>{item.receipt_number ?? '—'}</TableCell>
                       <TableCell className="font-medium">{formatCedis(item.amount)}</TableCell>
                     </TableRow>
                   ))

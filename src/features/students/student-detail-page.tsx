@@ -292,9 +292,10 @@ function StudentFees({ studentId }: { studentId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DetailItem label="To collect now" value={formatCedis(bill.due_now)} />
         <DetailItem label="Paid this year" value={formatCedis(bill.paid)} />
+        <DetailItem label="Discounted" value={formatCedis(bill.discounted)} />
         <DetailItem label="Still to pay" value={formatCedis(bill.balance)} />
       </div>
       <div className="flex items-center justify-between gap-3">
@@ -310,6 +311,7 @@ function StudentFees({ studentId }: { studentId: string }) {
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
+              <TableHead>Receipt</TableHead>
               <TableHead>Fee</TableHead>
               <TableHead>Amount</TableHead>
             </TableRow>
@@ -318,6 +320,7 @@ function StudentFees({ studentId }: { studentId: string }) {
             {bill.payments.map((payment) => (
               <TableRow key={payment.id}>
                 <TableCell>{formatDate(payment.paid_on)}</TableCell>
+                <TableCell>{payment.receipt_number ?? '—'}</TableCell>
                 <TableCell>{payment.fee_name}</TableCell>
                 <TableCell>{formatCedis(payment.amount)}</TableCell>
               </TableRow>
@@ -325,6 +328,26 @@ function StudentFees({ studentId }: { studentId: string }) {
           </TableBody>
         </Table>
       )}
+      {bill.discounts.length > 0 ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Discount</TableHead>
+              <TableHead>Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {bill.discounts.map((discount) => (
+              <TableRow key={discount.id}>
+                <TableCell>{formatDate(discount.applied_on)}</TableCell>
+                <TableCell>{discount.fee_name}</TableCell>
+                <TableCell>{formatCedis(discount.amount)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : null}
     </div>
   )
 }

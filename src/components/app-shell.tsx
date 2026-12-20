@@ -36,7 +36,17 @@ export function AppShell() {
                 ],
               }
             : { to: schoolPath('/students'), label: 'Students', icon: UserRound },
-          { to: schoolPath('/attendance'), label: 'Attendance', icon: CalendarCheck },
+          canManage
+            ? {
+                to: schoolPath('/attendance'),
+                label: 'Attendance',
+                icon: CalendarCheck,
+                children: [
+                  { to: schoolPath('/attendance'), label: 'Student attendance', end: true },
+                  { to: schoolPath('/attendance/staff'), label: 'Staff attendance', end: true },
+                ],
+              }
+            : { to: schoolPath('/attendance'), label: 'Attendance', icon: CalendarCheck },
           {
             to: canManage ? schoolPath('/marks/tests') : schoolPath('/marks'),
             label: 'Scores',
@@ -117,6 +127,7 @@ function usesYearFilter(pathname: string) {
   if (
     path === '/students' ||
     path === '/attendance' ||
+    path === '/attendance/staff' ||
     path === '/fees' ||
     path === '/fees/bills' ||
     path === '/fees/transactions'
