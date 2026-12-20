@@ -22,6 +22,8 @@ import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 import { canTeach } from '@/types/auth'
 
+import { BlankReportDialog } from './blank-report-dialog'
+
 const statusLabels = {
   no_records: 'No records',
   in_progress: 'In progress',
@@ -40,6 +42,7 @@ export function ReportsPage() {
   const q = params.get('q') ?? ''
   const [draft, setDraft] = useState(q)
   const [downloadOpen, setDownloadOpen] = useState(false)
+  const [blankOpen, setBlankOpen] = useState(false)
   const [downloadError, setDownloadError] = useState('')
   const { year, yearId, classes } = useViewingYear()
   const summaryQuery = useQuery({
@@ -120,6 +123,9 @@ export function ReportsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={() => setBlankOpen(true)}>
+            Download blank reports
+          </Button>
           <Button type="button" variant="outline" asChild>
             <Link to={schoolPath('/marks/report-card')}>Report card setup</Link>
           </Button>
@@ -266,6 +272,13 @@ export function ReportsPage() {
           </p>
         </div>
       </AppDialog>
+      <BlankReportDialog
+        key={blankOpen ? `${classId}-${termId}` : 'closed'}
+        open={blankOpen}
+        onOpenChange={setBlankOpen}
+        initialClassId={classId}
+        initialTermId={termId}
+      />
     </div>
   )
 }

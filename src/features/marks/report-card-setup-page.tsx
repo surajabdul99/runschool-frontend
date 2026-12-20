@@ -17,6 +17,7 @@ import {
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
+import { BlankReportDialog } from './blank-report-dialog'
 import { ReportCardPreview, type ReportCardPreviewSubject } from './report-card-preview'
 
 const sampleSubjects: ReportCardPreviewSubject[] = [
@@ -58,6 +59,7 @@ export function ReportCardSetupPage() {
   const [columnOpen, setColumnOpen] = useState(false)
   const [sectionOpen, setSectionOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [blankOpen, setBlankOpen] = useState(false)
   const [columnName, setColumnName] = useState('')
   const [sectionName, setSectionName] = useState('')
   const templateQuery = useQuery({
@@ -95,11 +97,16 @@ export function ReportCardSetupPage() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <div>
-        <h1 className="text-2xl leading-tight font-[560] tracking-tight">Setup your report card</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          This template is used for every student report card. Blank columns and sections stay empty so they can be filled after print.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl leading-tight font-[560] tracking-tight">Setup your report card</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            This template is used for every student report card. Blank columns and sections stay empty so they can be filled after print.
+          </p>
+        </div>
+        <Button type="button" variant="outline" onClick={() => setBlankOpen(true)}>
+          Download blank reports
+        </Button>
       </div>
       {templateQuery.isError ? (
         <p className="text-sm text-destructive" role="alert">
@@ -182,6 +189,11 @@ export function ReportCardSetupPage() {
               Preview
             </Button>
           </div>
+          <BlankReportDialog
+            key={blankOpen ? 'open' : 'closed'}
+            open={blankOpen}
+            onOpenChange={setBlankOpen}
+          />
           <HeaderDialog
             open={headerOpen}
             template={template}

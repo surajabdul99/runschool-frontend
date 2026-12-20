@@ -951,6 +951,14 @@ export async function downloadClassReportPdf(classId: string, termId: string): P
   await downloadPdf('/marks/reports/pdf', { class_id: classId, term_id: termId }, 'class-reports.pdf')
 }
 
+export async function downloadBlankClassReportPdf(classId: string, termId: string): Promise<void> {
+  await downloadPdf(
+    '/marks/reports/blank-pdf',
+    { class_id: classId, term_id: termId },
+    'blank-reports.pdf',
+  )
+}
+
 async function downloadPdf(
   path: string,
   params: Record<string, string>,
