@@ -10,6 +10,7 @@ import { AppDialog } from '@/components/app-dialog'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { Field } from '@/components/field'
 import { useViewingYear } from '@/hooks/use-viewing-year'
+import { canOpenPage } from '@/lib/pages'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -72,7 +73,7 @@ export function AcademicTestsPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canOpenPage(user, 'academic_tests')
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<AssessmentComponent | null>(null)
   const [removing, setRemoving] = useState<AssessmentComponent | null>(null)

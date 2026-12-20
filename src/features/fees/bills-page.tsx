@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/table'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import { BILL_PAGE_SIZE, fetchBills, generateBills, getErrorMessage, type GenerateBillsResult } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -34,7 +35,7 @@ export function BillsPage() {
   const classId = params.get('class') ?? ''
   const status = params.get('status') ?? ''
   const [draft, setDraft] = useState(q)
-  const canRead = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
+  const canRead = canOpenPage(user, 'fee_billing')
   const { yearId, isCurrentYear } = useViewingYear()
   const queryClient = useQueryClient()
   const billsQuery = useQuery({

@@ -35,6 +35,7 @@ import {
   type PaymentMethod,
   type PaymentRecord,
 } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -72,7 +73,7 @@ export function BillDetailPage() {
   const [removing, setRemoving] = useState<PaymentRecord | null>(null)
   const [removingDiscount, setRemovingDiscount] = useState<DiscountRecord | null>(null)
   const [receiptError, setReceiptError] = useState('')
-  const canRead = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
+  const canRead = canOpenPage(user, 'fee_billing')
   const queryClient = useQueryClient()
   const billQuery = useQuery({
     queryKey: ['school', 'fees', 'bills', schoolSlug, billId],

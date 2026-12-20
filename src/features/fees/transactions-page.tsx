@@ -21,6 +21,7 @@ import {
   fetchTransactions,
   getErrorMessage,
 } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -41,7 +42,7 @@ export function TransactionsPage() {
   const dateFrom = params.get('from') ?? ''
   const dateTo = params.get('to') ?? ''
   const [draft, setDraft] = useState(q)
-  const canRead = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
+  const canRead = canOpenPage(user, 'fee_transactions')
   const { yearId } = useViewingYear()
   const transactionsQuery = useQuery({
     queryKey: [

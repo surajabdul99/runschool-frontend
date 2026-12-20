@@ -9,6 +9,7 @@ export interface User {
   role: Role
   is_active: boolean
   class_ids: string[]
+  pages?: string[]
   created_at: string
 }
 

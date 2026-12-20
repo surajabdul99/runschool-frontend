@@ -19,6 +19,7 @@ import {
   getErrorMessage,
   promoteStudents,
 } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -32,7 +33,7 @@ export function PromotionsPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canOpenPage(user, 'promotions')
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const page = Math.max(1, Number(params.get('page')) || 1)

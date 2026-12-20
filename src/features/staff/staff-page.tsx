@@ -43,9 +43,12 @@ import {
   type AcademicClass,
   type StaffRole,
 } from '@/lib/api'
+import { canOpenPage, defaultPagesForRole } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 import { ROLE_LABELS, type User } from '@/types/auth'
+
+import { StaffPermissions } from './staff-permissions'
 
 const staffRoles = ['HEADMASTER', 'ACCOUNTANT', 'TEACHER'] as const satisfies readonly StaffRole[]
 
@@ -63,6 +66,7 @@ const staffFields = {
   phoneNumber,
   role: z.enum(staffRoles, { error: 'Choose a role' }),
   classIds: z.array(z.string()),
+  pages: z.array(z.string()),
 }
 
 const createStaffSchema = z.object({
@@ -90,6 +94,13 @@ function staffFormValues(member?: User): EditStaffValues {
     phoneNumber: member?.phone_number ?? '',
     role: member && staffRoles.includes(member.role as StaffRole) ? (member.role as StaffRole) : 'TEACHER',
     classIds: member?.class_ids ?? [],
+    pages: member?.pages?.length
+      ? member.pages
+      : defaultPagesForRole(
+          member && staffRoles.includes(member.role as StaffRole)
+            ? (member.role as StaffRole)
+            : 'TEACHER',
+        ),
     password: '',
   }
 }
@@ -107,7 +118,7 @@ export function StaffPage() {
   const staffQuery = useQuery({
     queryKey: ['school', 'staff', schoolSlug, page, q],
     queryFn: () => fetchStaff(page, q),
-    enabled: Boolean(token && schoolSlug && user?.role === 'PROPRIETOR'),
+    enabled: Boolean(token && schoolSlug && canOpenPage(user, 'staff')),
   })
 
   useEffect(() => {
@@ -122,7 +133,7 @@ export function StaffPage() {
     return () => window.clearTimeout(timer)
   }, [draft, q, params, setParams])
 
-  if (user?.role !== 'PROPRIETOR') return <Navigate to={schoolPath('/dashboard')} replace />
+  if (!canOpenPage(user, 'staff')) return <Navigate to={schoolPath('/dashboard')} replace />
 
   function setPage(next: number) {
     const updated = new URLSearchParams(params)
@@ -246,7 +257,15 @@ function CreateStaffDialog({
   })
   const form = useForm<CreateStaffValues>({
     resolver: zodResolver(createStaffSchema),
-    defaultValues: { fullName: '', email: '', phoneNumber: '', role: 'TEACHER', classIds: [], password: '' },
+    defaultValues: {
+      fullName: '',
+      email: '',
+      phoneNumber: '',
+      role: 'TEACHER',
+      classIds: [],
+      pages: defaultPagesForRole('TEACHER'),
+      password: '',
+    },
   })
   const mutation = useMutation({
     mutationFn: createStaff,
@@ -269,6 +288,7 @@ function CreateStaffDialog({
       }}
       title="New staff"
       description="They sign in on this school's address with the password you set."
+      size="lg"
       error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
       pending={mutation.isPending}
       actionLabel="Create staff"
@@ -284,6 +304,7 @@ function CreateStaffDialog({
             phone_number: compactPhone(values.phoneNumber),
             role: values.role,
             class_ids: values.role === 'TEACHER' ? values.classIds : [],
+            pages: values.pages,
             password: values.password,
           })
         })}
@@ -327,6 +348,7 @@ function EditStaffDialog({
         phone_number: compactPhone(values.phoneNumber),
         role: values.role,
         class_ids: values.role === 'TEACHER' ? values.classIds : [],
+        pages: values.pages,
         ...(password ? { password } : {}),
       })
     },
@@ -351,6 +373,7 @@ function EditStaffDialog({
       onOpenChange={onOpenChange}
       title={`Edit ${member.full_name}`}
       description="Leave the password blank to keep the current one."
+      size="lg"
       error={mutation.isError ? getErrorMessage(mutation.error) : undefined}
       pending={mutation.isPending}
       actionLabel="Save changes"
@@ -385,6 +408,7 @@ function StaffFields({
 }) {
   const role = form.watch('role')
   const classIds = form.watch('classIds')
+  const pages = form.watch('pages')
   return (
     <>
       <Field label="Name" htmlFor={`${idPrefix}-name`} error={form.formState.errors.fullName?.message}>
@@ -403,6 +427,7 @@ function StaffFields({
           invalid={Boolean(form.formState.errors.role)}
           onValueChange={(value) => {
             form.setValue('role', value as StaffRole, { shouldDirty: true, shouldValidate: true })
+            form.setValue('pages', defaultPagesForRole(value as StaffRole), { shouldDirty: true })
             if (value !== 'TEACHER') form.setValue('classIds', [], { shouldDirty: true })
           }}
           options={staffRoles.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
@@ -436,6 +461,15 @@ function StaffFields({
           </div>
         </Field>
       ) : null}
+      <Field label="Pages" htmlFor={`${idPrefix}-pages`}>
+        <div id={`${idPrefix}-pages`}>
+          <StaffPermissions
+            role={role}
+            pages={pages}
+            onChange={(next) => form.setValue('pages', next, { shouldDirty: true })}
+          />
+        </div>
+      </Field>
       <Field
         label={passwordLabel}
         htmlFor={`${idPrefix}-password`}

@@ -23,6 +23,7 @@ import {
   type AcademicTerm,
   type AcademicYear,
 } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -42,7 +43,7 @@ export function AcademicYearPage() {
   const { yearId = '' } = useParams()
   const schoolSlug = resolveSchoolSlug()
   const [editing, setEditing] = useState(false)
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canOpenPage(user, 'academics')
   const yearQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug, 'year', yearId],
     queryFn: () => fetchAcademicYear(yearId),

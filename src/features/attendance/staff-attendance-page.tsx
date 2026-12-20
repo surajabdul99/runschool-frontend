@@ -19,11 +19,12 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { canManageAcademics, ROLE_LABELS, type Role } from '@/types/auth'
+import { canOpenPage } from '@/lib/pages'
+import { ROLE_LABELS, type Role } from '@/types/auth'
 
 export function StaffAttendancePage() {
   const user = useAuthStore((state) => state.user)
-  const canManage = canManageAcademics(user?.role)
+  const canManage = canOpenPage(user, 'staff_attendance')
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'history' ? 'history' : 'mark'
   const q = params.get('q') ?? ''

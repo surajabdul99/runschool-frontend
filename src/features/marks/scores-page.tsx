@@ -19,13 +19,13 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { canTeach } from '@/types/auth'
+import { canOpenPage } from '@/lib/pages'
 
 export function ScoresPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManage = canTeach(user?.role)
+  const canManage = canOpenPage(user, 'scores')
   const [params, setParams] = useSearchParams()
   const classId = params.get('class') ?? ''
   const termChoice = params.get('term') ?? ''

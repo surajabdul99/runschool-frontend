@@ -35,6 +35,7 @@ import {
   type FeeCadence,
   type FeeType,
 } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -82,7 +83,7 @@ export function FeesPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canRead = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
+  const canRead = canOpenPage(user, 'fee_setup')
   const { yearId, isCurrentYear } = useViewingYear()
   const canEdit = user?.role === 'PROPRIETOR' && isCurrentYear
   const feesQuery = useQuery({

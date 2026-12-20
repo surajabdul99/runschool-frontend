@@ -55,6 +55,11 @@ export async function fetchCurrentSchool(): Promise<School> {
   return data
 }
 
+export async function fetchCurrentUser(): Promise<User> {
+  const { data } = await api.get<User>('/auth/me')
+  return data
+}
+
 export const STAFF_PAGE_SIZE = 10
 
 export type StaffRole = Extract<Role, 'HEADMASTER' | 'ACCOUNTANT' | 'TEACHER'>
@@ -66,6 +71,7 @@ export interface StaffInput {
   role: StaffRole
   phone_number: string | null
   class_ids: string[]
+  pages: string[]
 }
 
 export async function fetchStaff(page: number, q = ''): Promise<Page<User>> {
@@ -91,6 +97,7 @@ export interface StaffUpdate {
   role: StaffRole
   phone_number: string | null
   class_ids: string[]
+  pages: string[]
   password?: string
 }
 

@@ -10,14 +10,15 @@ import { useViewingYear } from '@/hooks/use-viewing-year'
 import { fetchAttendanceInsights, getErrorMessage } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { canManageAcademics, canTeach, ROLE_LABELS, type Role } from '@/types/auth'
+import { canOpenPage } from '@/lib/pages'
+import { ROLE_LABELS, type Role } from '@/types/auth'
 
 export function AttendanceInsightsPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canView = canTeach(user?.role)
-  const canSeeStaff = canManageAcademics(user?.role)
+  const canView = canOpenPage(user, 'attendance_insights')
+  const canSeeStaff = canOpenPage(user, 'staff_attendance')
   const [params, setParams] = useSearchParams()
   const classId = params.get('class') ?? ''
   const { year, yearId, classes } = useViewingYear()

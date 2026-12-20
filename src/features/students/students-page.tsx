@@ -43,7 +43,8 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { canManageAcademics, canTeach } from '@/types/auth'
+import { canOpenPage } from '@/lib/pages'
+import { canManageAcademics } from '@/types/auth'
 
 const sexes = ['MALE', 'FEMALE'] as const satisfies readonly Sex[]
 
@@ -75,8 +76,8 @@ export function StudentsPage() {
   const classId = params.get('class') ?? ''
   const unplaced = params.get('unplaced') === '1'
   const [draft, setDraft] = useState(q)
-  const canManage = canManageAcademics(user?.role)
-  const canView = canTeach(user?.role)
+  const canManage = canManageAcademics(user?.role) && canOpenPage(user, 'students')
+  const canView = canOpenPage(user, 'students')
   const { year, yearId } = useViewingYear()
   const studentsQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, page, q, classId, unplaced, yearId],
@@ -91,7 +92,7 @@ export function StudentsPage() {
   const promotionQuery = useQuery({
     queryKey: ['school', 'promotions', schoolSlug, 'summary'],
     queryFn: fetchPromotionSummary,
-    enabled: Boolean(token && schoolSlug && canManage),
+    enabled: Boolean(token && schoolSlug && canOpenPage(user, 'promotions')),
   })
 
   useEffect(() => {

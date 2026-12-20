@@ -8,9 +8,11 @@ import { formatWhen } from '@/features/platform/format'
 import { fetchAcademics, fetchStaffMember, getErrorMessage } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
+import { canOpenPage, defaultPagesForRole, PAGE_LABELS, type SchoolPage } from '@/lib/pages'
 import { ROLE_LABELS } from '@/types/auth'
 
 import { StaffActions } from './staff-page'
+import { StaffPermissions } from './staff-permissions'
 
 export function StaffDetailPage() {
   const user = useAuthStore((state) => state.user)
@@ -21,19 +23,19 @@ export function StaffDetailPage() {
   const staffQuery = useQuery({
     queryKey: ['school', 'staff', schoolSlug, staffId],
     queryFn: () => fetchStaffMember(staffId),
-    enabled: Boolean(token && schoolSlug && staffId && user?.role === 'PROPRIETOR'),
+    enabled: Boolean(token && schoolSlug && staffId && canOpenPage(user, 'staff')),
   })
   const academicsQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug],
     queryFn: fetchAcademics,
-    enabled: Boolean(token && schoolSlug && user?.role === 'PROPRIETOR'),
+    enabled: Boolean(token && schoolSlug && canOpenPage(user, 'staff')),
   })
   const member = staffQuery.data
   const classNames = (academicsQuery.data?.classes ?? [])
     .filter((item) => member?.class_ids.includes(item.id))
     .map((item) => item.name)
 
-  if (user?.role !== 'PROPRIETOR') return <Navigate to={schoolPath('/dashboard')} replace />
+  if (!canOpenPage(user, 'staff')) return <Navigate to={schoolPath('/dashboard')} replace />
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -90,6 +92,25 @@ export function StaffDetailPage() {
               <Detail label="Classes" value={classNames.length ? classNames.join(', ') : 'None assigned'} />
             ) : null}
           </section>
+          {member.role === 'HEADMASTER' || member.role === 'ACCOUNTANT' || member.role === 'TEACHER' ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Pages</CardTitle>
+                <CardDescription>
+                  {(member.pages?.length ? member.pages : defaultPagesForRole(member.role))
+                    .map((page) => PAGE_LABELS[page as SchoolPage] ?? page)
+                    .join(', ')}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <StaffPermissions
+                  role={member.role}
+                  pages={member.pages?.length ? member.pages : defaultPagesForRole(member.role)}
+                  readOnly
+                />
+              </CardContent>
+            </Card>
+          ) : null}
         </>
       ) : null}
     </div>

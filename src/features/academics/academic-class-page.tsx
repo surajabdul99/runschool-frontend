@@ -38,6 +38,7 @@ import {
   type AcademicSection,
 } from '@/lib/api'
 import { useViewingYear } from '@/hooks/use-viewing-year'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -53,7 +54,7 @@ export function AcademicClassPage() {
   const { classId = '' } = useParams()
   const navigate = useNavigate()
   const schoolSlug = resolveSchoolSlug()
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canOpenPage(user, 'academics')
   const { yearId } = useViewingYear()
   const classQuery = useQuery({
     queryKey: ['school', 'academics', schoolSlug, 'class', classId],
@@ -63,7 +64,7 @@ export function AcademicClassPage() {
   const pupilsQuery = useQuery({
     queryKey: ['school', 'students', schoolSlug, 'class', classId, yearId],
     queryFn: () => fetchStudents(1, '', classId, false, 50, yearId),
-    enabled: Boolean(token && schoolSlug && classId && canManage),
+    enabled: Boolean(token && schoolSlug && classId && canManage && canOpenPage(user, 'students')),
   })
 
   if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />

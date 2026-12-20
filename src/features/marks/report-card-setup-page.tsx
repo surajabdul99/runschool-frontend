@@ -14,6 +14,7 @@ import {
   saveReportCardTemplate,
   type ReportCardTemplate,
 } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -53,7 +54,7 @@ export function ReportCardSetupPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManage = user?.role === 'PROPRIETOR' || user?.role === 'HEADMASTER'
+  const canManage = canOpenPage(user, 'report_card')
   const queryClient = useQueryClient()
   const [headerOpen, setHeaderOpen] = useState(false)
   const [columnOpen, setColumnOpen] = useState(false)

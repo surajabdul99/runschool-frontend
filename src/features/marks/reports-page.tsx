@@ -20,7 +20,7 @@ import {
 } from '@/lib/api'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { canTeach } from '@/types/auth'
+import { canOpenPage } from '@/lib/pages'
 
 import { BlankReportDialog } from './blank-report-dialog'
 
@@ -35,7 +35,7 @@ export function ReportsPage() {
   const token = useAuthStore((state) => state.token)
   const navigate = useNavigate()
   const schoolSlug = resolveSchoolSlug()
-  const canManage = canTeach(user?.role)
+  const canManage = canOpenPage(user, 'reports')
   const [params, setParams] = useSearchParams()
   const classId = params.get('class') ?? ''
   const termChoice = params.get('term') ?? ''

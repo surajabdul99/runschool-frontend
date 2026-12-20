@@ -41,7 +41,8 @@ import { ReportCardSection } from '@/features/marks/report-card'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { canManageAcademics, canTeach } from '@/types/auth'
+import { canOpenPage } from '@/lib/pages'
+import { canManageAcademics } from '@/types/auth'
 
 import { formatDate } from '../academics/dates'
 import { formatCedis } from '../fees/money'
@@ -85,9 +86,9 @@ export function StudentDetailPage() {
   const schoolSlug = resolveSchoolSlug()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const canManage = canManageAcademics(user?.role)
-  const canView = canTeach(user?.role)
-  const canReadFees = user?.role === 'PROPRIETOR'
+  const canManage = canManageAcademics(user?.role) && canOpenPage(user, 'students')
+  const canView = canOpenPage(user, 'students')
+  const canReadFees = user?.role === 'PROPRIETOR' && canOpenPage(user, 'fee_billing')
   const tab = params.get('tab') ?? 'personal'
   const { yearId, isCurrentYear } = useViewingYear()
   const studentQuery = useQuery({

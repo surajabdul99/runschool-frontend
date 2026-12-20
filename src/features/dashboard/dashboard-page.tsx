@@ -25,10 +25,10 @@ import {
 import { formatDate } from '@/features/academics/dates'
 import { formatCedis } from '@/features/fees/money'
 import { fetchDashboard, getErrorMessage, type SchoolDashboard } from '@/lib/api'
+import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
-import { canManageAcademics as isAcademicManager, canTeach } from '@/types/auth'
 
 import {
   AttendanceTrendChart,
@@ -41,9 +41,7 @@ export function DashboardPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
-  const canManageAcademics = isAcademicManager(user?.role)
-  const canTeachStudents = canTeach(user?.role)
-  const canReadFees = user?.role === 'PROPRIETOR' || user?.role === 'ACCOUNTANT'
+  const canManageAcademics = canOpenPage(user, 'academics')
   const dashboardQuery = useQuery({
     queryKey: ['school', 'dashboard', schoolSlug],
     queryFn: fetchDashboard,
@@ -52,20 +50,29 @@ export function DashboardPage() {
   const dashboard = dashboardQuery.data
   const nextSteps = nextStepLinks({
     canManageAcademics,
-    canTeachStudents,
-    canReadFees,
+    canMarkAttendance: canOpenPage(user, 'student_attendance'),
+    canMarkStaff: canOpenPage(user, 'staff_attendance'),
+    canSeeStudents: canOpenPage(user, 'students'),
+    canSetupTests: canOpenPage(user, 'academic_tests'),
+    canScore: canOpenPage(user, 'scores'),
+    canSeeReports: canOpenPage(user, 'reports'),
+    canBillFees: canOpenPage(user, 'fee_billing'),
     dashboard,
   })
   const shortcuts = [
-    ...(canTeachStudents
-      ? [
-          { to: schoolPath('/students'), label: 'Students', hint: 'Open a student record', icon: UserRound },
-          { to: schoolPath('/attendance'), label: 'Attendance', hint: 'Mark today’s roll', icon: CalendarCheck },
-          { to: schoolPath('/marks'), label: 'Scores', hint: 'Enter class marks', icon: ClipboardList },
-          { to: schoolPath('/marks/reports'), label: 'Reports', hint: 'Review report cards', icon: GraduationCap },
-        ]
+    ...(canOpenPage(user, 'students')
+      ? [{ to: schoolPath('/students'), label: 'Students', hint: 'Open a student record', icon: UserRound }]
       : []),
-    ...(canReadFees
+    ...(canOpenPage(user, 'student_attendance')
+      ? [{ to: schoolPath('/attendance'), label: 'Attendance', hint: 'Mark today’s roll', icon: CalendarCheck }]
+      : []),
+    ...(canOpenPage(user, 'scores')
+      ? [{ to: schoolPath('/marks'), label: 'Scores', hint: 'Enter class marks', icon: ClipboardList }]
+      : []),
+    ...(canOpenPage(user, 'reports')
+      ? [{ to: schoolPath('/marks/reports'), label: 'Reports', hint: 'Review report cards', icon: GraduationCap }]
+      : []),
+    ...(canOpenPage(user, 'fee_billing')
       ? [{ to: schoolPath('/fees/bills'), label: 'Collect fees', hint: 'Record a payment', icon: Wallet }]
       : []),
   ]
@@ -480,13 +487,23 @@ type AttentionTone = keyof typeof attentionTone
 
 function nextStepLinks({
   canManageAcademics,
-  canTeachStudents,
-  canReadFees,
+  canMarkAttendance,
+  canMarkStaff,
+  canSeeStudents,
+  canSetupTests,
+  canScore,
+  canSeeReports,
+  canBillFees,
   dashboard,
 }: {
   canManageAcademics: boolean
-  canTeachStudents: boolean
-  canReadFees: boolean
+  canMarkAttendance: boolean
+  canMarkStaff: boolean
+  canSeeStudents: boolean
+  canSetupTests: boolean
+  canScore: boolean
+  canSeeReports: boolean
+  canBillFees: boolean
   dashboard: SchoolDashboard | undefined
 }) {
   const steps: { to: string; label: string; tone: AttentionTone; icon: LucideIcon }[] = []
@@ -499,7 +516,7 @@ function nextStepLinks({
       icon: GraduationCap,
     })
   }
-  if (canManageAcademics && dashboard.students?.total === 0) {
+  if (canSeeStudents && dashboard.students?.total === 0) {
     steps.push({
       to: schoolPath('/students'),
       label: 'Add the first student',
@@ -508,7 +525,7 @@ function nextStepLinks({
     })
   }
   const unmarkedToday = dashboard.attendance?.unmarked
-  if (canTeachStudents && unmarkedToday !== undefined && unmarkedToday > 0) {
+  if (canMarkAttendance && unmarkedToday !== undefined && unmarkedToday > 0) {
     steps.push({
       to: schoolPath('/attendance'),
       label: `${unmarkedToday} ${unmarkedToday === 1 ? 'student is' : 'students are'} not marked for today`,
@@ -517,7 +534,7 @@ function nextStepLinks({
     })
   }
   const unmarkedStaff = dashboard.staff_attendance?.unmarked
-  if (canManageAcademics && unmarkedStaff !== undefined && unmarkedStaff > 0) {
+  if (canMarkStaff && unmarkedStaff !== undefined && unmarkedStaff > 0) {
     steps.push({
       to: schoolPath('/attendance/staff'),
       label: `${unmarkedStaff} ${unmarkedStaff === 1 ? 'staff member is' : 'staff members are'} not marked for today`,
@@ -526,7 +543,7 @@ function nextStepLinks({
     })
   }
   const unplaced = dashboard.students?.unplaced
-  if (canManageAcademics && unplaced !== undefined && unplaced > 0) {
+  if (canSeeStudents && unplaced !== undefined && unplaced > 0) {
     steps.push({
       to: schoolPath('/students?unplaced=1'),
       label: `${unplaced} ${unplaced === 1 ? 'student is' : 'students are'} not placed in a class`,
@@ -535,7 +552,7 @@ function nextStepLinks({
     })
   }
   const weightTotal = dashboard.scheme_weight_total
-  if (canManageAcademics && dashboard.year_name && weightTotal !== undefined && weightTotal !== 100) {
+  if (canSetupTests && dashboard.year_name && weightTotal !== undefined && weightTotal !== 100) {
     steps.push({
       to: schoolPath('/marks/tests'),
       label: `Test weights add up to ${weightTotal}%. Setup tests needs 100%.`,
@@ -543,13 +560,15 @@ function nextStepLinks({
       icon: ClipboardList,
     })
   }
-  if (canTeachStudents && dashboard.year_name && weightTotal === 100) {
+  if (canScore && dashboard.year_name && weightTotal === 100) {
     steps.push({
       to: schoolPath('/marks'),
       label: 'Record scores for the current term',
       tone: 'green',
       icon: ClipboardList,
     })
+  }
+  if (canSeeReports && dashboard.year_name && weightTotal === 100) {
     steps.push({
       to: schoolPath('/marks/reports'),
       label: 'Review report cards for the current term',
@@ -558,7 +577,7 @@ function nextStepLinks({
     })
   }
   const pupilsToCollect = dashboard.fees?.pupils_to_collect
-  if (canReadFees && pupilsToCollect !== undefined && pupilsToCollect > 0) {
+  if (canBillFees && pupilsToCollect !== undefined && pupilsToCollect > 0) {
     steps.push({
       to: schoolPath('/fees/bills?status=due'),
       label: `${pupilsToCollect} ${pupilsToCollect === 1 ? 'student still owes' : 'students still owe'} fees now`,
