@@ -30,6 +30,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDate } from '@/features/academics/dates'
+import { ImportStudentsDialog } from '@/features/students/import-dialog'
 import { ReenrollDialog } from '@/features/students/reenroll-dialog'
 import { UnenrollDialog } from '@/features/students/unenroll-dialog'
 import { useViewingYear } from '@/hooks/use-viewing-year'
@@ -74,6 +75,7 @@ export function StudentsPage() {
   const schoolSlug = resolveSchoolSlug()
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [editing, setEditing] = useState<StudentListItem | null>(null)
   const [unenrolling, setUnenrolling] = useState<StudentListItem | null>(null)
   const [reenrolling, setReenrolling] = useState<StudentListItem | null>(null)
@@ -174,6 +176,9 @@ export function StudentsPage() {
               <Button type="button" variant="outline" asChild>
                 <Link to={schoolPath('/students/promotions')}>Promotions</Link>
               </Button>
+              <Button type="button" variant="outline" onClick={() => setImporting(true)}>
+                Import
+              </Button>
               <Button type="button" onClick={() => setCreating(true)}>
                 Add Student
               </Button>
@@ -207,6 +212,7 @@ export function StudentsPage() {
         onOpenChange={setCreating}
         onCreated={(studentId) => navigate(schoolPath(`/students/${studentId}`))}
       />
+      <ImportStudentsDialog open={importing} onOpenChange={setImporting} />
       <StudentFormDialog student={editing} open={editing !== null} onOpenChange={(open) => !open && setEditing(null)} />
       {unenrolling ? (
         <UnenrollDialog
@@ -282,7 +288,10 @@ export function StudentsPage() {
             </CardDescription>
           </CardHeader>
           {canManage ? (
-            <CardContent>
+            <CardContent className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" onClick={() => setImporting(true)}>
+                Import
+              </Button>
               <Button type="button" onClick={() => setCreating(true)}>
                 Add Student
               </Button>

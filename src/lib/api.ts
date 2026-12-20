@@ -1016,6 +1016,45 @@ export async function downloadBlankClassReportPdf(classId: string, termId: strin
   )
 }
 
+export interface StudentImportRow {
+  row: number
+  admission_number: string
+  first_name: string
+  last_name: string
+  sex: string
+  date_of_birth: string
+  class_name: string
+  section_name: string
+  guardian_name: string
+  guardian_phone: string
+  relationship: string
+  errors: string[]
+}
+
+export interface StudentImportPreview {
+  rows: StudentImportRow[]
+  valid: number
+  invalid: number
+}
+
+export async function downloadStudentImportTemplate(): Promise<void> {
+  await downloadCsv('/students/import/template', {}, 'students-import.csv')
+}
+
+export async function validateStudentImport(csv: string): Promise<StudentImportPreview> {
+  const { data } = await api.post<StudentImportPreview>('/students/import/validate', csv, {
+    headers: { 'Content-Type': 'text/csv' },
+  })
+  return data
+}
+
+export async function importStudents(csv: string): Promise<{ created: number }> {
+  const { data } = await api.post<{ created: number }>('/students/import', csv, {
+    headers: { 'Content-Type': 'text/csv' },
+  })
+  return data
+}
+
 export async function exportStudents(
   q: string,
   classId: string,
