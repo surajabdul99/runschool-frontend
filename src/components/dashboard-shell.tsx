@@ -66,10 +66,10 @@ export function DashboardShell({
   }, [])
 
   return (
-    <div className="flex min-h-svh bg-background">
+    <div className="flex h-svh overflow-hidden bg-background print:h-auto print:overflow-visible">
       <aside
         className={cn(
-          'hidden shrink-0 flex-col border-r bg-card transition-[width] duration-200 md:flex print:hidden',
+          'hidden h-full shrink-0 flex-col border-r bg-card transition-[width] duration-200 md:flex print:hidden',
           collapsed ? 'w-16' : 'w-56',
         )}
       >
@@ -118,8 +118,8 @@ export function DashboardShell({
           </DialogPrimitive.Content>
         </DialogPortal>
       </Dialog>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 border-b px-4 py-3 print:hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3 print:hidden">
           <Button
             type="button"
             variant="ghost"
@@ -139,7 +139,7 @@ export function DashboardShell({
           )}
           <AccountMenu name={name} email={email} onSignOut={onSignOut} />
         </header>
-        <main className="flex-1 px-4 py-4 print:p-0">
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4 print:overflow-visible print:p-0">
           <Outlet />
         </main>
       </div>
@@ -168,7 +168,7 @@ function SidebarBody({
           <p className="mt-1 text-xs text-muted-foreground">{areaLabel}</p>
         </div>
       ) : null}
-      <nav className={cn('flex flex-1 flex-col gap-1', collapsed ? 'px-2 pt-3' : 'px-3')}>
+      <nav className={cn('flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto', collapsed ? 'px-2 pt-3' : 'px-3')}>
         {links.map((link) => (
           <ShellNavLink key={link.to} {...link} collapsed={collapsed} onNavigate={onNavigate} />
         ))}
