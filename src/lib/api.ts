@@ -1169,6 +1169,90 @@ export async function fetchAttendanceSummary(day: string, yearId = ''): Promise<
   return data
 }
 
+export interface DashboardClassCount {
+  class_id: string
+  name: string
+  count: number
+}
+
+export interface DashboardAttendanceClass {
+  class_id: string
+  name: string
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+}
+
+export interface DashboardDayPoint {
+  day: string
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+}
+
+export interface DashboardFeeClass {
+  class_id: string
+  name: string
+  collected: number
+  outstanding: number
+}
+
+export interface DashboardPayment {
+  id: string
+  student_name: string
+  fee_name: string
+  amount: number
+  method: string | null
+  paid_on: string
+  receipt_number: string | null
+}
+
+export interface DashboardStudents {
+  total: number
+  unplaced: number
+  classes: DashboardClassCount[]
+}
+
+export interface DashboardAttendance {
+  day: string
+  present: number
+  absent: number
+  unmarked: number
+  total: number
+  classes: DashboardAttendanceClass[]
+  trend: DashboardDayPoint[]
+}
+
+export interface DashboardFees {
+  collected: number
+  discounted: number
+  still_to_pay: number
+  to_collect_now: number
+  pupils_to_collect: number
+  billed: number
+  classes: DashboardFeeClass[]
+  recent: DashboardPayment[]
+}
+
+export interface SchoolDashboard {
+  school_name: string
+  year_name: string | null
+  term_name: string | null
+  day: string
+  students: DashboardStudents | null
+  attendance: DashboardAttendance | null
+  staff_attendance: AttendanceDaySummary | null
+  fees: DashboardFees | null
+  scheme_weight_total: number | null
+}
+
+export async function fetchDashboard(): Promise<SchoolDashboard> {
+  const { data } = await api.get<SchoolDashboard>('/dashboard')
+  return data
+}
+
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError<ApiErrorBody>(error)) {
     const body = error.response?.data
