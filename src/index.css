@@ -151,3 +151,125 @@
     background: white;
   }
 }
+
+@keyframes landing-kenburns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes landing-hero-down {
+  from {
+    opacity: 0;
+    transform: translateY(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes landing-hero-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes landing-hero-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes landing-bounce-up {
+  0% {
+    opacity: 0;
+    transform: translateY(42px) scale(0.96);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.landing-hero-zoom {
+  animation: landing-kenburns 18s ease-out forwards;
+}
+
+.landing-hero-eyebrow {
+  animation: landing-hero-down 0.7s ease 0.2s both;
+}
+
+.landing-hero-title {
+  animation: landing-hero-up 0.9s ease 0.45s both;
+}
+
+.landing-hero-sub {
+  animation: landing-hero-down 0.7s ease 0.85s both;
+}
+
+.landing-hero-cta {
+  animation: landing-hero-pop 0.65s ease 1.15s both;
+}
+
+.landing-reveal {
+  opacity: 0;
+}
+
+.landing-reveal-up,
+.landing-reveal-fade {
+  transform: translateY(28px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s ease;
+}
+
+.landing-reveal-fade {
+  transform: none;
+}
+
+.landing-reveal-bounce {
+  transform: translateY(36px);
+}
+
+.landing-reveal.is-visible.landing-reveal-up,
+.landing-reveal.is-visible.landing-reveal-fade {
+  opacity: 1;
+  transform: none;
+}
+
+.landing-reveal.is-visible.landing-reveal-bounce {
+  animation: landing-bounce-up 0.8s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-zoom,
+  .landing-hero-eyebrow,
+  .landing-hero-title,
+  .landing-hero-sub,
+  .landing-hero-cta,
+  .landing-reveal,
+  .landing-reveal.is-visible.landing-reveal-bounce {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

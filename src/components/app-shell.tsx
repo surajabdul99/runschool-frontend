@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { CalendarCheck, ClipboardList, GraduationCap, LayoutDashboard, UserRound, Users, Wallet } from 'lucide-react'
+import { CalendarCheck, ClipboardList, Globe, GraduationCap, LayoutDashboard, UserRound, Users, Wallet } from 'lucide-react'
 import { useLocation } from 'react-router'
 
 import { DashboardShell, type DashboardNavLink } from '@/components/dashboard-shell'
@@ -10,7 +10,7 @@ import { canOpenAnyPage, canOpenPage } from '@/lib/pages'
 import { queryClient } from '@/lib/query-client'
 import { schoolPath, usesPathTenant } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
-import { ROLE_LABELS } from '@/types/auth'
+import { canManageAcademics, ROLE_LABELS } from '@/types/auth'
 
 export function AppShell() {
   const user = useAuthStore((state) => state.user)
@@ -52,6 +52,7 @@ export function AppShell() {
   const canSeeTransactions = canOpenPage(user, 'fee_transactions')
   const canSeeFees = canOpenAnyPage(user, ['fee_setup', 'fee_billing', 'fee_transactions'])
   const canSeeStaff = canOpenPage(user, 'staff')
+  const canEditWebsite = canManageAcademics(user?.role)
   const { years, yearId, currentYear, setYearId } = useViewingYear()
   const location = useLocation()
   const showYearFilter = usesYearFilter(location.pathname)
@@ -128,6 +129,7 @@ export function AppShell() {
         ]
       : []),
     ...(canSeeStaff ? [{ to: schoolPath('/staff'), label: 'Staff', icon: Users }] : []),
+    ...(canEditWebsite ? [{ to: schoolPath('/website'), label: 'Website', icon: Globe }] : []),
   ]
 
   function signOut() {

@@ -69,6 +69,37 @@ export async function fetchCurrentSchool(): Promise<School> {
   return data
 }
 
+export type LandingAccent = 'forest' | 'gold' | 'clay' | 'blue'
+
+export interface LandingHighlight {
+  title: string
+  body: string
+}
+
+export interface SchoolLanding {
+  school_name: string
+  tagline: string
+  about: string
+  logo: string
+  hero_image: string
+  highlights: LandingHighlight[]
+  address: string
+  location: string
+  email: string
+  phone_number: string
+  accent: LandingAccent
+}
+
+export async function fetchSchoolLanding(): Promise<SchoolLanding> {
+  const { data } = await api.get<SchoolLanding>('/schools/landing')
+  return data
+}
+
+export async function saveSchoolLanding(input: SchoolLanding): Promise<SchoolLanding> {
+  const { data } = await api.put<SchoolLanding>('/schools/landing', input)
+  return data
+}
+
 export async function fetchCurrentUser(): Promise<User> {
   const { data } = await api.get<User>('/auth/me')
   return data

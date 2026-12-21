@@ -13,6 +13,7 @@ import { ResetPasswordPage } from '@/features/auth/reset-password-page'
 import { DashboardPage } from '@/features/dashboard/dashboard-page'
 import { RunSchoolLandingPage } from '@/features/home/runschool-landing-page'
 import { SchoolLandingPage } from '@/features/school/school-landing-page'
+import { WebsitePage } from '@/features/school/website-page'
 import { PlatformDashboardPage } from '@/features/platform/platform-dashboard-page'
 import { PlatformLoginPage } from '@/features/platform/platform-login-page'
 import { PlatformSchoolDetailPage } from '@/features/platform/platform-school-detail-page'
@@ -69,6 +70,7 @@ export function App() {
                   <Route element={<ProtectedRoute />}>
                     <Route element={<AppShell />}>
                       <Route path="/:schoolSlug/dashboard" element={<DashboardPage />} />
+                      <Route path="/:schoolSlug/website" element={<WebsitePage />} />
                       <Route path="/:schoolSlug/academics" element={<AcademicsPage />} />
                       <Route path="/:schoolSlug/academics/years/:yearId" element={<AcademicYearPage />} />
                       <Route path="/:schoolSlug/academics/classes/:classId" element={<AcademicClassPage />} />
@@ -103,6 +105,7 @@ export function App() {
                   <Route element={<ProtectedRoute />}>
                     <Route element={<AppShell />}>
                       <Route path="/dashboard" element={<DashboardPage />} />
+                      <Route path="/website" element={<WebsitePage />} />
                       <Route path="/academics" element={<AcademicsPage />} />
                       <Route path="/academics/years/:yearId" element={<AcademicYearPage />} />
                       <Route path="/academics/classes/:classId" element={<AcademicClassPage />} />
