@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 
+import { Button } from '@/components/ui/button'
 import type { ReportCardTemplate } from '@/lib/api'
 
 export interface ReportCardPreviewSubject {
@@ -18,6 +20,12 @@ export interface ReportCardPreviewStudent {
   term_name: string
 }
 
+export interface ReportCardItemActions {
+  onRename: (name: string) => void
+  onMove: (name: string, direction: -1 | 1) => void
+  onRemove: (name: string) => void
+}
+
 export function ReportCardPreview({
   template,
   student,
@@ -26,6 +34,8 @@ export function ReportCardPreview({
   onEditHeader,
   scoreAction,
   sectionAction,
+  columnActions,
+  sectionItemActions,
 }: {
   template: ReportCardTemplate
   student: ReportCardPreviewStudent
@@ -34,6 +44,8 @@ export function ReportCardPreview({
   onEditHeader?: () => void
   scoreAction?: ReactNode
   sectionAction?: ReactNode
+  columnActions?: ReportCardItemActions
+  sectionItemActions?: ReportCardItemActions
 }) {
   const columns = subjects[0]?.components ?? []
   const address = [template.location, template.address].filter(Boolean).join(', ')
@@ -48,9 +60,9 @@ export function ReportCardPreview({
       ) : null}
       {editing ? (
         <SectionBar title="Header">
-          <button type="button" className="text-sm font-medium text-primary" onClick={onEditHeader}>
-            Edit Header
-          </button>
+          <Button type="button" variant="outline" size="sm" onClick={onEditHeader}>
+            Edit header
+          </Button>
         </SectionBar>
       ) : null}
       <header className="flex flex-col items-center gap-4 border-b pb-4 sm:flex-row">
@@ -81,7 +93,7 @@ export function ReportCardPreview({
           </p>
           {editing && !address && !template.email && !template.phone_number ? (
             <button type="button" className="mt-2 text-sm font-medium text-primary" onClick={onEditHeader}>
-              Add Details
+              Add school details
             </button>
           ) : null}
         </div>
@@ -95,7 +107,7 @@ export function ReportCardPreview({
         <Info label="Student ID" value={student.admission_number} />
         <Info label="Academic Year" value={student.year_name} />
       </dl>
-      {scoreAction ? <SectionBar title="Score Sheet">{scoreAction}</SectionBar> : null}
+      {scoreAction ? <SectionBar title="Score sheet">{scoreAction}</SectionBar> : null}
       <div className="overflow-x-auto py-4">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -135,14 +147,29 @@ export function ReportCardPreview({
           </tbody>
         </table>
       </div>
+      {columnActions && template.additional_columns.length > 0 ? (
+        <ItemList
+          title="Blank columns"
+          items={template.additional_columns}
+          actions={columnActions}
+        />
+      ) : null}
       {sectionAction || template.additional_sections.length > 0 ? (
         <>
-          {sectionAction ? <SectionBar title="Additional Section">{sectionAction}</SectionBar> : null}
+          {sectionAction ? <SectionBar title="Additional sections">{sectionAction}</SectionBar> : null}
           {template.additional_sections.length > 0 ? (
             <div className="grid gap-3 border-t pt-4 sm:grid-cols-2">
-              {template.additional_sections.map((section) => (
+              {template.additional_sections.map((section, index) => (
                 <div key={section} className="min-h-12 rounded-lg bg-muted px-3 py-2">
                   <p className="text-sm font-medium">{section}</p>
+                  {sectionItemActions ? (
+                    <ItemActions
+                      name={section}
+                      index={index}
+                      total={template.additional_sections.length}
+                      actions={sectionItemActions}
+                    />
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -154,6 +181,71 @@ export function ReportCardPreview({
         </>
       ) : null}
     </article>
+  )
+}
+
+function ItemList({
+  title,
+  items,
+  actions,
+}: {
+  title: string
+  items: string[]
+  actions: ReportCardItemActions
+}) {
+  return (
+    <div className="mb-4 flex flex-col gap-2">
+      <p className="text-sm font-medium">{title}</p>
+      {items.map((item, index) => (
+        <div key={item} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+          <span className="text-sm font-medium">{item}</span>
+          <ItemActions name={item} index={index} total={items.length} actions={actions} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ItemActions({
+  name,
+  index,
+  total,
+  actions,
+}: {
+  name: string
+  index: number
+  total: number
+  actions: ReportCardItemActions
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Move ${name} up`}
+        disabled={index === 0}
+        onClick={() => actions.onMove(name, -1)}
+      >
+        <ChevronUp />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Move ${name} down`}
+        disabled={index === total - 1}
+        onClick={() => actions.onMove(name, 1)}
+      >
+        <ChevronDown />
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => actions.onRename(name)}>
+        Rename
+      </Button>
+      <Button type="button" variant="ghost" size="sm" onClick={() => actions.onRemove(name)}>
+        Remove
+      </Button>
+    </div>
   )
 }
 

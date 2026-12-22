@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate } from 'react-router'
 
@@ -50,6 +50,8 @@ const sampleStudent = {
   term_name: 'Term 1',
 }
 
+type ItemKind = 'column' | 'section'
+
 export function ReportCardSetupPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
@@ -63,6 +65,11 @@ export function ReportCardSetupPage() {
   const [blankOpen, setBlankOpen] = useState(false)
   const [columnName, setColumnName] = useState('')
   const [sectionName, setSectionName] = useState('')
+  const [renameTarget, setRenameTarget] = useState<{ kind: ItemKind; name: string } | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+  const [removeTarget, setRemoveTarget] = useState<{ kind: ItemKind; name: string } | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [nameError, setNameError] = useState('')
   const templateQuery = useQuery({
     queryKey: ['school', 'report-template', schoolSlug],
     queryFn: fetchReportCardTemplate,
@@ -83,8 +90,18 @@ export function ReportCardSetupPage() {
       setSectionOpen(false)
       setColumnName('')
       setSectionName('')
+      setRenameTarget(null)
+      setRenameValue('')
+      setRemoveTarget(null)
+      setSaved(true)
     },
   })
+
+  useEffect(() => {
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(false), 2000)
+    return () => window.clearTimeout(timer)
+  }, [saved])
 
   if (!canManage) return <Navigate to={schoolPath('/dashboard')} replace />
 
@@ -93,7 +110,18 @@ export function ReportCardSetupPage() {
   const student = { ...sampleStudent, year_name: year?.name ?? sampleStudent.year_name }
 
   function save(next: ReportCardTemplate) {
+    setSaved(false)
     saveMutation.mutate(next)
+  }
+
+  function itemsFor(kind: ItemKind, current: ReportCardTemplate) {
+    return kind === 'column' ? current.additional_columns : current.additional_sections
+  }
+
+  function withItems(kind: ItemKind, current: ReportCardTemplate, items: string[]) {
+    return kind === 'column'
+      ? { ...current, additional_columns: items }
+      : { ...current, additional_sections: items }
   }
 
   return (
@@ -105,9 +133,16 @@ export function ReportCardSetupPage() {
             This template is used for every student report card. Blank columns and sections stay empty so they can be filled after print.
           </p>
         </div>
-        <Button type="button" variant="outline" onClick={() => setBlankOpen(true)}>
-          Download blank reports
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {saveMutation.isPending ? (
+            <p className="text-sm text-muted-foreground">Saving…</p>
+          ) : saved ? (
+            <p className="text-sm text-muted-foreground">Saved</p>
+          ) : null}
+          <Button type="button" variant="outline" onClick={() => setBlankOpen(true)}>
+            Download blank reports
+          </Button>
+        </div>
       </div>
       {templateQuery.isError ? (
         <p className="text-sm text-destructive" role="alert">
@@ -122,40 +157,6 @@ export function ReportCardSetupPage() {
       {templateQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {template ? (
         <>
-          {template.additional_columns.length > 0 || template.additional_sections.length > 0 ? (
-            <div className="flex flex-wrap gap-2">
-              {template.additional_columns.map((column) => (
-                <button
-                  key={`column-${column}`}
-                  type="button"
-                  className="rounded-full border px-3 py-1 text-sm hover:bg-muted"
-                  onClick={() =>
-                    save({
-                      ...template,
-                      additional_columns: template.additional_columns.filter((item) => item !== column),
-                    })
-                  }
-                >
-                  {column} · Remove
-                </button>
-              ))}
-              {template.additional_sections.map((section) => (
-                <button
-                  key={`section-${section}`}
-                  type="button"
-                  className="rounded-full border px-3 py-1 text-sm hover:bg-muted"
-                  onClick={() =>
-                    save({
-                      ...template,
-                      additional_sections: template.additional_sections.filter((item) => item !== section),
-                    })
-                  }
-                >
-                  {section} · Remove
-                </button>
-              ))}
-            </div>
-          ) : null}
           <ReportCardPreview
             template={template}
             sample
@@ -163,27 +164,57 @@ export function ReportCardSetupPage() {
             subjects={subjects}
             onEditHeader={() => setHeaderOpen(true)}
             scoreAction={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={template.additional_columns.length >= 4}
-                onClick={() => setColumnOpen(true)}
-              >
-                Add Column
-              </Button>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {template.additional_columns.length} of 4 columns
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={template.additional_columns.length >= 4 || saveMutation.isPending}
+                  onClick={() => setColumnOpen(true)}
+                >
+                  Add column
+                </Button>
+              </div>
             }
             sectionAction={
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={template.additional_sections.length >= 8}
-                onClick={() => setSectionOpen(true)}
-              >
-                Add New Section
-              </Button>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {template.additional_sections.length} of 8 sections
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={template.additional_sections.length >= 8 || saveMutation.isPending}
+                  onClick={() => setSectionOpen(true)}
+                >
+                  Add section
+                </Button>
+              </div>
             }
+            columnActions={{
+              onRename: (name) => {
+                setRenameTarget({ kind: 'column', name })
+                setRenameValue(name)
+              },
+              onMove: (name, direction) =>
+                save(withItems('column', template, moveItem(template.additional_columns, name, direction))),
+              onRemove: (name) => setRemoveTarget({ kind: 'column', name }),
+            }}
+            sectionItemActions={{
+              onRename: (name) => {
+                setRenameTarget({ kind: 'section', name })
+                setRenameValue(name)
+              },
+              onMove: (name, direction) =>
+                save(
+                  withItems('section', template, moveItem(template.additional_sections, name, direction)),
+                ),
+              onRemove: (name) => setRemoveTarget({ kind: 'section', name }),
+            }}
           />
           <div className="flex justify-end">
             <Button type="button" onClick={() => setPreviewOpen(true)}>
@@ -211,11 +242,24 @@ export function ReportCardSetupPage() {
             value={columnName}
             pending={saveMutation.isPending}
             error={saveMutation.error}
-            onOpenChange={setColumnOpen}
+            onOpenChange={(open) => {
+              setColumnOpen(open)
+              if (!open) setNameError('')
+            }}
             onChange={setColumnName}
+            localError={nameError}
             onSave={() => {
-              if (!columnName.trim()) return
-              save({ ...template, additional_columns: [...template.additional_columns, columnName.trim()] })
+              const name = columnName.trim()
+              if (!name) {
+                setNameError('Enter a column name.')
+                return
+              }
+              if (hasName(template.additional_columns, name)) {
+                setNameError('Each column name can be used once.')
+                return
+              }
+              setNameError('')
+              save({ ...template, additional_columns: [...template.additional_columns, name] })
             }}
           />
           <NameDialog
@@ -226,14 +270,97 @@ export function ReportCardSetupPage() {
             value={sectionName}
             pending={saveMutation.isPending}
             error={saveMutation.error}
-            onOpenChange={setSectionOpen}
+            onOpenChange={(open) => {
+              setSectionOpen(open)
+              if (!open) setNameError('')
+            }}
             onChange={setSectionName}
+            localError={nameError}
             onSave={() => {
-              if (!sectionName.trim()) return
+              const name = sectionName.trim()
+              if (!name) {
+                setNameError('Enter a section name.')
+                return
+              }
+              if (hasName(template.additional_sections, name)) {
+                setNameError('Each section name can be used once.')
+                return
+              }
+              setNameError('')
               save({
                 ...template,
-                additional_sections: [...template.additional_sections, sectionName.trim()],
+                additional_sections: [...template.additional_sections, name],
               })
+            }}
+          />
+          <NameDialog
+            open={Boolean(renameTarget)}
+            title={renameTarget?.kind === 'section' ? 'Rename section' : 'Rename column'}
+            description="The new name prints on every student report card."
+            label={renameTarget?.kind === 'section' ? 'Section name' : 'Column name'}
+            actionLabel="Save name"
+            value={renameValue}
+            pending={saveMutation.isPending}
+            error={saveMutation.error}
+            onOpenChange={(open) => {
+              if (!open) {
+                setRenameTarget(null)
+                setRenameValue('')
+                setNameError('')
+              }
+            }}
+            onChange={setRenameValue}
+            localError={nameError}
+            onSave={() => {
+              if (!renameTarget) return
+              const name = renameValue.trim()
+              if (!name) {
+                setNameError(renameTarget.kind === 'section' ? 'Enter a section name.' : 'Enter a column name.')
+                return
+              }
+              const current = itemsFor(renameTarget.kind, template)
+              if (hasName(current, name, renameTarget.name)) {
+                setNameError(
+                  renameTarget.kind === 'section'
+                    ? 'Each section name can be used once.'
+                    : 'Each column name can be used once.',
+                )
+                return
+              }
+              setNameError('')
+              save(
+                withItems(
+                  renameTarget.kind,
+                  template,
+                  current.map((item) => (item === renameTarget.name ? name : item)),
+                ),
+              )
+            }}
+          />
+          <AppDialog
+            open={Boolean(removeTarget)}
+            onOpenChange={(open) => {
+              if (!open) setRemoveTarget(null)
+            }}
+            title={removeTarget?.kind === 'section' ? 'Remove section' : 'Remove column'}
+            description={
+              removeTarget
+                ? `${removeTarget.name} will no longer print on student report cards.`
+                : undefined
+            }
+            actionLabel="Remove"
+            destructive
+            pending={saveMutation.isPending}
+            error={saveMutation.error ? getErrorMessage(saveMutation.error) : undefined}
+            onAction={() => {
+              if (!removeTarget) return
+              save(
+                withItems(
+                  removeTarget.kind,
+                  template,
+                  itemsFor(removeTarget.kind, template).filter((item) => item !== removeTarget.name),
+                ),
+              )
             }}
           />
           <AppDialog
@@ -265,6 +392,21 @@ function previewSubjects(
       points: Math.max(component.max_score - 8 - componentIndex, 0),
     })),
   }))
+}
+
+function hasName(items: string[], name: string, ignore?: string) {
+  const key = name.toLowerCase()
+  return items.some((item) => item !== ignore && item.toLowerCase() === key)
+}
+
+function moveItem(items: string[], name: string, direction: -1 | 1) {
+  const index = items.indexOf(name)
+  const target = index + direction
+  if (index < 0 || target < 0 || target >= items.length) return items
+  const next = [...items]
+  const [moved] = next.splice(index, 1)
+  next.splice(target, 0, moved)
+  return next
 }
 
 function HeaderDialog({
@@ -371,14 +513,16 @@ function HeaderDialog({
             />
           </Field>
           {draft.logo ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="mt-2"
-              onClick={() => setDraft({ ...draft, logo: '' })}
-            >
-              Remove logo
-            </Button>
+            <div className="mt-3 flex items-center gap-3">
+              <img src={draft.logo} alt="" className="size-16 rounded-lg border object-contain" />
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setDraft({ ...draft, logo: '' })}
+              >
+                Remove logo
+              </Button>
+            </div>
           ) : null}
         </div>
       </form>
@@ -394,6 +538,8 @@ function NameDialog({
   value,
   pending,
   error,
+  actionLabel = 'Add',
+  localError,
   onOpenChange,
   onChange,
   onSave,
@@ -405,6 +551,8 @@ function NameDialog({
   value: string
   pending: boolean
   error: unknown
+  actionLabel?: string
+  localError?: string
   onOpenChange: (open: boolean) => void
   onChange: (value: string) => void
   onSave: () => void
@@ -415,9 +563,9 @@ function NameDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      actionLabel="Add"
+      actionLabel={actionLabel}
       pending={pending}
-      error={error ? getErrorMessage(error) : undefined}
+      error={localError || (error ? getErrorMessage(error) : undefined)}
       formId="report-name-form"
     >
       <form
