@@ -6,9 +6,10 @@ import { DashboardShell, type DashboardNavLink } from '@/components/dashboard-sh
 import { YearSelect } from '@/components/year-select'
 import { useViewingYear } from '@/hooks/use-viewing-year'
 import { fetchCurrentUser } from '@/lib/api'
+import { schoolPagePath } from '@/lib/breadcrumbs'
 import { canOpenAnyPage, canOpenPage } from '@/lib/pages'
 import { queryClient } from '@/lib/query-client'
-import { schoolPath, usesPathTenant } from '@/lib/tenant'
+import { schoolPath } from '@/lib/tenant'
 import { useAuthStore } from '@/stores/auth-store'
 import { canManageAcademics, ROLE_LABELS } from '@/types/auth'
 
@@ -176,10 +177,4 @@ function usesYearFilter(pathname: string) {
   if (path === '/marks' || path.startsWith('/marks/')) return true
   if (path.startsWith('/academics/classes/')) return true
   return false
-}
-
-function schoolPagePath(pathname: string) {
-  if (!usesPathTenant()) return pathname
-  const parts = pathname.split('/').filter(Boolean)
-  return `/${parts.slice(1).join('/')}`
 }

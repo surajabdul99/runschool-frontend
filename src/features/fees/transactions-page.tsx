@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { ClassChip } from '@/components/class-chip'
 import { ExportButton } from '@/components/export-button'
@@ -98,9 +98,6 @@ export function TransactionsPage() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <Link to={schoolPath('/fees/bills')} className="text-sm text-muted-foreground hover:underline">
-        Fees collection
-      </Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl leading-tight font-[560] tracking-tight">Fee transactions</h1>

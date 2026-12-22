@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
@@ -73,9 +73,6 @@ export function AcademicClassPage() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <Link to={schoolPath('/academics')} className="text-sm text-muted-foreground hover:underline">
-        Academics
-      </Link>
       {classQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {classQuery.isError ? (
         <Card>

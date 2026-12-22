@@ -68,9 +68,6 @@ export function AcademicYearPage() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <Link to={schoolPath('/academics')} className="text-sm text-muted-foreground hover:underline">
-        Academics
-      </Link>
       {yearQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {yearQuery.isError ? (
         <Card>

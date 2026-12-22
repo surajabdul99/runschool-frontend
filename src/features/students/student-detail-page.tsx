@@ -132,9 +132,6 @@ export function StudentDetailPage() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <Link to={schoolPath('/students')} className="text-sm text-muted-foreground hover:underline print:hidden">
-        Students
-      </Link>
       {studentQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {studentQuery.isError ? (
         <Card>

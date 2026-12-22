@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
 import { ClassChip } from '@/components/class-chip'
 import { ExportButton } from '@/components/export-button'
@@ -83,11 +83,6 @@ export function BillsPage() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      {user?.role === 'PROPRIETOR' ? (
-        <Link to={schoolPath('/fees')} className="text-sm text-muted-foreground hover:underline">
-          Fee setup
-        </Link>
-      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl leading-tight font-[560] tracking-tight">Fees collection</h1>

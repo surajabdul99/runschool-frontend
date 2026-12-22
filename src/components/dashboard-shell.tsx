@@ -3,6 +3,7 @@ import { ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X, type Lucid
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { NavLink, Outlet, useLocation } from 'react-router'
 
+import { PageBreadcrumbs } from '@/components/page-breadcrumbs'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -119,7 +120,7 @@ export function DashboardShell({
         </DialogPortal>
       </Dialog>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center gap-3 border-b px-4 py-3 print:hidden">
+        <header className="flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-3 print:hidden">
           <Button
             type="button"
             variant="ghost"
@@ -130,13 +131,12 @@ export function DashboardShell({
           >
             <Menu />
           </Button>
+          <PageBreadcrumbs className="min-w-0 flex-1" />
           {contextControl ? (
             <div className="min-w-0">{contextControl}</div>
           ) : contextLabel ? (
-            <p className="min-w-0 truncate text-sm text-muted-foreground">{contextLabel}</p>
-          ) : (
-            <span className="flex-1" />
-          )}
+            <p className="hidden min-w-0 truncate text-sm text-muted-foreground lg:block">{contextLabel}</p>
+          ) : null}
           <AccountMenu name={name} email={email} onSignOut={onSignOut} />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4 print:overflow-visible print:p-0">
@@ -192,7 +192,7 @@ function AccountMenu({
         <Button
           type="button"
           size="icon"
-          className="ml-auto rounded-full text-sm"
+          className="rounded-full text-sm"
           aria-label={`Account menu for ${name || 'account'}`}
         >
           {initials(name)}

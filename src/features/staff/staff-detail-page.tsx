@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -39,9 +39,6 @@ export function StaffDetailPage() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <Link to={schoolPath('/staff')} className="text-sm text-muted-foreground hover:underline">
-        Staff
-      </Link>
       {staffQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {staffQuery.isError ? (
         <Card>

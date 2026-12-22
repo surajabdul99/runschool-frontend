@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { z } from 'zod'
 
 import { AppDialog } from '@/components/app-dialog'
@@ -107,9 +107,6 @@ export function BillDetailPage() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <Link to={schoolPath('/fees/bills')} className="text-sm text-muted-foreground hover:underline">
-        Fees collection
-      </Link>
       {billQuery.isPending ? <div className="h-48 animate-pulse rounded-xl bg-muted" /> : null}
       {billQuery.isError ? (
         <Card>
