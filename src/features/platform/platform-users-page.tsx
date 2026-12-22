@@ -153,6 +153,7 @@ function CreateAdminDialog({
     defaultValues: { fullName: '', email: '', password: '' },
   })
   const mutation = useMutation({
+    meta: { success: 'Admin added' },
     mutationFn: createPlatformAdmin,
     onSuccess: async () => {
       form.reset()
@@ -204,6 +205,7 @@ function AdminActions({ admin, isSelf }: { admin: PlatformAdmin; isSelf: boolean
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const mutation = useMutation({
+    meta: { success: admin.is_active ? 'Admin deactivated' : 'Admin activated' },
     mutationFn: () => setPlatformAdminActive(admin.id, !admin.is_active),
     onSuccess: async () => {
       setOpen(false)

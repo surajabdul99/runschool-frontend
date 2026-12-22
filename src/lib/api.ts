@@ -1260,11 +1260,12 @@ export async function getDownloadErrorMessage(error: unknown): Promise<string> {
   if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
     try {
       const body = JSON.parse(await error.response.data.text()) as ApiErrorBody
-      const detail = body.errors?.[0]?.message
-      if (detail) return detail
-      return body.message ?? 'Something went wrong. Try again.'
+      return getErrorMessage({
+        ...error,
+        response: { ...error.response, data: body },
+      })
     } catch {
-      return 'Something went wrong. Try again.'
+      return getErrorMessage(error)
     }
   }
   return getErrorMessage(error)
@@ -1640,10 +1641,30 @@ export async function fetchDashboard(): Promise<SchoolDashboard> {
 
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError<ApiErrorBody>(error)) {
-    const body = error.response?.data
-    const detail = body?.errors?.[0]?.message
-    if (detail) return detail
-    return body?.message ?? 'Something went wrong. Try again.'
+    if (error.code === 'ECONNABORTED') return 'The request took too long. Try again.'
+    if (!error.response) return 'Cannot reach the server. Check your connection and try again.'
+    const status = error.response.status
+    if (status >= 500) return 'The server had a problem. Try again in a moment.'
+    const body = error.response.data
+    const detail = body && typeof body === 'object' && !(body instanceof Blob) ? body.errors?.[0]?.message : undefined
+    if (detail) return friendlyValidationMessage(detail)
+    const message = body && typeof body === 'object' && !(body instanceof Blob) ? body.message : undefined
+    if (message) return friendlyValidationMessage(message)
+    if (status === 401) return 'Sign in again to continue.'
+    if (status === 403) return 'You do not have permission to do that.'
+    if (status === 404) return 'That record could not be found.'
+    if (status === 409) return 'That change conflicts with an existing record.'
+    if (status === 413) return 'That file is too large.'
+    if (status === 422) return 'Check the form and try again.'
+    return 'Something went wrong. Try again.'
   }
+  if (error instanceof Error && error.message.trim()) return error.message
   return 'Something went wrong. Try again.'
+}
+
+function friendlyValidationMessage(message: string) {
+  const text = message.trim()
+  if (/valid email/i.test(text)) return 'Enter a valid email address.'
+  if (text === 'Request validation failed.') return 'Check the form and try again.'
+  return text
 }

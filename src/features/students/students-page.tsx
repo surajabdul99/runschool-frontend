@@ -421,6 +421,7 @@ export function StudentFormDialog({
   const selectedClass = academicsQuery.data?.classes.find((item) => item.id === form.watch('classId'))
   const sections = selectedClass?.sections ?? []
   const mutation = useMutation({
+    meta: { success: student ? 'Student updated' : 'Student added' },
     mutationFn: (values: StudentValues) => {
       const input = {
         first_name: values.firstName.trim(),

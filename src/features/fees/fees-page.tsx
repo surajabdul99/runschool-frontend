@@ -203,6 +203,7 @@ function TypeDialog({
     defaultValues: { name: feeType?.name ?? '', isActive: feeType?.is_active ?? true },
   })
   const mutation = useMutation({
+    meta: { success: feeType ? 'Fee updated' : 'Fee added' },
     mutationFn: (values: TypeValues) => {
       const input = { name: values.name.trim(), is_active: values.isActive }
       if (feeType) return updateFeeType(feeType.id, input)
@@ -268,6 +269,7 @@ function AmountsCard({
   const [removing, setRemoving] = useState<FeeAmount | null>(null)
   const queryClient = useQueryClient()
   const removeMutation = useMutation({
+    meta: { success: 'Fee amount removed' },
     mutationFn: (amount: FeeAmount) => deleteFeeAmount(amount.id),
     onSuccess: async () => {
       setRemoving(null)
@@ -396,6 +398,7 @@ function AmountDialog({
   const cadence = form.watch('cadence')
   const counted = cadence === 'DAILY' || cadence === 'WEEKLY' || cadence === 'MONTHLY'
   const mutation = useMutation({
+    meta: { success: amount ? 'Fee amount updated' : 'Fee amount added' },
     mutationFn: (values: AmountValues) => {
       const pesewas = cedisToPesewas(values.amount)
       if (pesewas === null) {

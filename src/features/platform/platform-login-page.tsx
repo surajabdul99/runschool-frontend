@@ -27,6 +27,7 @@ export function PlatformLoginPage() {
     defaultValues: { email: '', password: '' },
   })
   const mutation = useMutation({
+    meta: { success: 'Signed in' },
     mutationFn: platformLogin,
     onSuccess: (data) => {
       usePlatformAuthStore.getState().setSession({

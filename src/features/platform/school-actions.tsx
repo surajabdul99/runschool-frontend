@@ -28,6 +28,7 @@ export function SchoolActions({
   const [editing, setEditing] = useState(false)
   const [action, setAction] = useState<'active' | 'delete' | null>(null)
   const activeMutation = useMutation({
+    meta: { success: school.is_active ? 'School deactivated' : 'School activated' },
     mutationFn: (isActive: boolean) => setSchoolActive(school.id, isActive),
     onSuccess: async () => {
       setAction(null)
@@ -35,6 +36,7 @@ export function SchoolActions({
     },
   })
   const deleteMutation = useMutation({
+    meta: { success: 'School deleted' },
     mutationFn: () => deleteSchool(school.id),
     onSuccess: async () => {
       setAction(null)

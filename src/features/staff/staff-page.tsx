@@ -271,6 +271,7 @@ function CreateStaffDialog({
     },
   })
   const mutation = useMutation({
+    meta: { success: 'Staff added' },
     mutationFn: createStaff,
     onSuccess: async () => {
       form.reset()
@@ -343,6 +344,7 @@ function EditStaffDialog({
     defaultValues: staffFormValues(member),
   })
   const mutation = useMutation({
+    meta: { success: 'Staff updated' },
     mutationFn: (values: EditStaffValues) => {
       const password = values.password.trim()
       return updateStaff(member.id, {
@@ -496,6 +498,7 @@ export function StaffActions({ member, onDeleted }: { member: User; onDeleted: (
   const [editing, setEditing] = useState(false)
   const [confirm, setConfirm] = useState<'active' | 'delete' | null>(null)
   const activeMutation = useMutation({
+    meta: { success: member.is_active ? 'Staff deactivated' : 'Staff activated' },
     mutationFn: () => setStaffActive(member.id, !member.is_active),
     onSuccess: async () => {
       setConfirm(null)
@@ -503,6 +506,7 @@ export function StaffActions({ member, onDeleted }: { member: User; onDeleted: (
     },
   })
   const deleteMutation = useMutation({
+    meta: { success: 'Staff deleted' },
     mutationFn: () => deleteStaff(member.id),
     onSuccess: async () => {
       setConfirm(null)

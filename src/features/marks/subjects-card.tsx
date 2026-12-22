@@ -125,6 +125,7 @@ function SubjectDialog({
   const form = useForm<{ name: string }>({ defaultValues: { name: subject?.name ?? '' } })
   const [classIds, setClassIds] = useState<string[]>(subject?.class_ids ?? [])
   const mutation = useMutation({
+    meta: { success: subject ? 'Subject updated' : 'Subject added' },
     mutationFn: async (name: string) => {
       const saved = subject ? await updateSubject(subject.id, name) : await createSubject(name)
       await Promise.all(

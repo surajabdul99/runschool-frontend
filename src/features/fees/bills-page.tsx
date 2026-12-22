@@ -45,6 +45,7 @@ export function BillsPage() {
     enabled: Boolean(token && schoolSlug && canRead),
   })
   const generateMutation = useMutation({
+    meta: { success: 'Bills generated' },
     mutationFn: generateBills,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['school', 'fees', 'bills'] }),
   })

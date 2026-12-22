@@ -81,6 +81,7 @@ export function BillDetailPage() {
     enabled: Boolean(token && schoolSlug && billId && canRead),
   })
   const removeMutation = useMutation({
+    meta: { success: 'Payment removed' },
     mutationFn: (payment: PaymentRecord) => deletePayment(billId, payment.id),
     onSuccess: async () => {
       setRemoving(null)
@@ -88,6 +89,7 @@ export function BillDetailPage() {
     },
   })
   const removeDiscountMutation = useMutation({
+    meta: { success: 'Discount removed' },
     mutationFn: (discount: DiscountRecord) => deleteDiscount(billId, discount.id),
     onSuccess: async () => {
       setRemovingDiscount(null)
@@ -488,6 +490,7 @@ function PaymentDialog({
     defaultValues: { feeName: '', amount: '', method: 'CASH', paidOn: '', note: '' },
   })
   const mutation = useMutation({
+    meta: { success: 'Payment recorded' },
     mutationFn: (values: PaymentValues) => {
       const pesewas = cedisToPesewas(values.amount)
       if (pesewas === null) {
@@ -586,6 +589,7 @@ function DiscountDialog({
     defaultValues: { feeName: '', amount: '', appliedOn: '', note: '' },
   })
   const mutation = useMutation({
+    meta: { success: 'Discount added' },
     mutationFn: (values: DiscountValues) => {
       const pesewas = cedisToPesewas(values.amount)
       if (pesewas === null) {

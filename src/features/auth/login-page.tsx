@@ -33,6 +33,7 @@ export function LoginPage() {
     },
   })
   const mutation = useMutation({
+    meta: { success: 'Signed in' },
     mutationFn: login,
     onSuccess: (data) => {
       if (!detectedSlug) return

@@ -56,6 +56,7 @@ export function AcademicYearPage() {
   })
   const queryClient = useQueryClient()
   const currentYearMutation = useMutation({
+    meta: { success: 'Current year updated' },
     mutationFn: () => setCurrentAcademicYear(yearId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['school', 'academics'] }),
   })
@@ -142,10 +143,12 @@ function TermsSection({ year, terms }: { year: AcademicYear; terms: AcademicTerm
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState<AcademicTerm | null>(null)
   const currentMutation = useMutation({
+    meta: { success: 'Current term updated' },
     mutationFn: setCurrentTerm,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['school', 'academics'] }),
   })
   const lockMutation = useMutation({
+    meta: { success: 'Term lock updated' },
     mutationFn: ({ termId, locked }: { termId: string; locked: boolean }) => setTermLocked(termId, locked),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['school', 'academics'] }),
   })
@@ -256,6 +259,7 @@ function TermDialog({
     defaultValues: { startsOn: term?.starts_on ?? '', endsOn: term?.ends_on ?? '' },
   })
   const mutation = useMutation({
+    meta: { success: 'Term dates saved' },
     mutationFn: (values: TermValues) => {
       if (!term) return Promise.resolve(null)
       return updateTermDates(term.id, {

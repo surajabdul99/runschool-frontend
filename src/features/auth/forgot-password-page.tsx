@@ -29,6 +29,7 @@ export function ForgotPasswordPage() {
     defaultValues: { email: '' },
   })
   const mutation = useMutation({
+    meta: { success: 'If that email is registered, a reset link is on its way' },
     mutationFn: forgotPassword,
     onSuccess: () => setSent(true),
   })

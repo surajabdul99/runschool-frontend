@@ -92,6 +92,7 @@ export function AcademicTestsPage() {
   })
   const queryClient = useQueryClient()
   const removeMutation = useMutation({
+    meta: { success: 'Test removed' },
     mutationFn: () => deleteComponent(removing?.id ?? ''),
     onSuccess: async () => {
       setRemoving(null)
@@ -360,6 +361,7 @@ function TestDialog({
     defaultValues: testValues(component),
   })
   const mutation = useMutation({
+    meta: { success: component ? 'Test updated' : 'Test added' },
     mutationFn: (values: TestValues) => {
       const input = {
         name: values.name.trim(),
@@ -462,6 +464,7 @@ function TypeDialog({
     defaultValues: { name: testType?.name ?? '' },
   })
   const mutation = useMutation({
+    meta: { success: testType ? 'Test type updated' : 'Test type added' },
     mutationFn: (values: TypeValues) =>
       testType ? updateTestType(testType.id, values.name.trim()) : createTestType(values.name.trim()),
     onSuccess: async () => {

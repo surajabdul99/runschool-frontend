@@ -44,6 +44,7 @@ export function ReenrollDialog({
   const selectedClass = academicsQuery.data?.classes.find((item) => item.id === form.watch('classId'))
   const sections = selectedClass?.sections ?? []
   const mutation = useMutation({
+    meta: { success: 'Student re-enrolled' },
     mutationFn: (values: Values) =>
       reenrollStudent(studentId, values.classId, sections.length > 0 ? values.sectionId : null),
     onSuccess: async () => {

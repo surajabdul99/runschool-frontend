@@ -66,6 +66,7 @@ export function CreateSchoolDialog({
     },
   })
   const mutation = useMutation({
+    meta: { success: 'School opened' },
     mutationFn: openSchool,
     onSuccess: async () => {
       form.reset()
@@ -177,6 +178,7 @@ export function EditSchoolDialog({
     },
   })
   const mutation = useMutation({
+    meta: { success: 'School updated' },
     mutationFn: (values: EditSchoolValues) => {
       const slug = normalizeSlug(values.slug)
       if (!slug) return Promise.reject(new Error('Enter a valid slug'))

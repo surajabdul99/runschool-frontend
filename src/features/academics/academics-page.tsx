@@ -197,6 +197,7 @@ function ClassesSection({ setup }: { setup: AcademicSetup }) {
   const [addingStandard, setAddingStandard] = useState(false)
   const missing = missingClasses(setup)
   const standardMutation = useMutation({
+    meta: { success: 'Standard classes added' },
     mutationFn: addStandardClasses,
     onSuccess: async () => {
       setAddingStandard(false)
@@ -296,6 +297,7 @@ function ClassDialog({
     defaultValues: { name: schoolClass?.name ?? '' },
   })
   const mutation = useMutation({
+    meta: { success: schoolClass ? 'Class updated' : 'Class added' },
     mutationFn: (values: ClassValues) => {
       const name = values.name.trim()
       if (schoolClass) return updateClass(schoolClass.id, name)
@@ -355,10 +357,12 @@ function ClassActions({
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const moveMutation = useMutation({
+    meta: { success: 'Class moved' },
     mutationFn: (direction: 'up' | 'down') => moveClass(schoolClass.id, direction),
     onSuccess: refresh,
   })
   const deleteMutation = useMutation({
+    meta: { success: 'Class deleted' },
     mutationFn: () => deleteClass(schoolClass.id),
     onSuccess: async () => {
       setDeleting(false)

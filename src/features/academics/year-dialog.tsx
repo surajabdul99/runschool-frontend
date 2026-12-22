@@ -56,6 +56,7 @@ export function YearDialog({
     defaultValues: yearValues(year, years),
   })
   const mutation = useMutation({
+    meta: { success: year ? 'Academic year updated' : 'Academic year added' },
     mutationFn: (values: YearValues) => {
       const input = {
         name: values.name.trim(),

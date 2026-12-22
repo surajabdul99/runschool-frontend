@@ -36,6 +36,7 @@ export function WebsitePage() {
   const [imageError, setImageError] = useState('')
   const current = draft ?? landingQuery.data ?? null
   const saveMutation = useMutation({
+    meta: { success: 'Website saved' },
     mutationFn: (input: SchoolLanding) => saveSchoolLanding(cleanLanding(input)),
     onSuccess: async (saved) => {
       setDraft(saved)

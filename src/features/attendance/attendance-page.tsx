@@ -243,6 +243,7 @@ function RollEditor({
     Object.fromEntries(roll.items.map((item) => [item.student_id, item.mark])),
   )
   const saveMutation = useMutation({
+    meta: { success: 'Attendance saved' },
     mutationFn: saveAttendanceRoll,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['school', 'attendance'] })

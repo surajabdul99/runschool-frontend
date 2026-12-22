@@ -102,6 +102,7 @@ export function StudentDetailPage() {
   })
   const queryClient = useQueryClient()
   const deleteMutation = useMutation({
+    meta: { success: 'Student deleted' },
     mutationFn: () => deleteStudent(studentId),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['school', 'students'] })
@@ -458,6 +459,7 @@ function GuardianActions({
   const [deleting, setDeleting] = useState(false)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['school', 'students'] })
   const primaryMutation = useMutation({
+    meta: { success: 'Primary guardian updated' },
     mutationFn: () =>
       updateGuardian(studentId, guardian.id, {
         full_name: guardian.full_name,
@@ -468,6 +470,7 @@ function GuardianActions({
     onSuccess: refresh,
   })
   const deleteMutation = useMutation({
+    meta: { success: 'Guardian removed' },
     mutationFn: () => deleteGuardian(studentId, guardian.id),
     onSuccess: async () => {
       setDeleting(false)
@@ -535,6 +538,7 @@ function GuardianDialog({
     defaultValues: guardianValues(guardian, guardians.length === 0),
   })
   const mutation = useMutation({
+    meta: { success: guardian ? 'Guardian updated' : 'Guardian added' },
     mutationFn: (values: GuardianValues) => {
       const input = {
         full_name: values.fullName.trim(),
@@ -639,11 +643,13 @@ function PlacementCard({
   const sections = selectedClass?.sections ?? []
   const currentYear = academicsQuery.data?.years.find((year) => year.is_current)
   const mutation = useMutation({
+    meta: { success: 'Student placed' },
     mutationFn: (values: PlacementValues) =>
       placeStudent(studentId, values.classId, sections.length > 0 ? values.sectionId : null),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['school', 'students'] }),
   })
   const clearMutation = useMutation({
+    meta: { success: 'Placement cleared' },
     mutationFn: () => clearStudentPlacement(studentId),
     onSuccess: async () => {
       form.reset({ classId: '', sectionId: '' })

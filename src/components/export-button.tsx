@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { getDownloadErrorMessage } from '@/lib/api'
+import { notifyError } from '@/lib/toast'
 
 export function ExportButton({
   disabled,
@@ -23,7 +24,11 @@ export function ExportButton({
           setError('')
           setPending(true)
           void onExport()
-            .catch(async (caught) => setError(await getDownloadErrorMessage(caught)))
+            .catch(async (caught) => {
+              const message = await getDownloadErrorMessage(caught)
+              setError(message)
+              notifyError(message)
+            })
             .finally(() => setPending(false))
         }}
       >

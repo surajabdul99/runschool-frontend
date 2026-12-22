@@ -239,10 +239,12 @@ function SectionActions({
   const [deleting, setDeleting] = useState(false)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['school', 'academics'] })
   const moveMutation = useMutation({
+    meta: { success: 'Section moved' },
     mutationFn: (direction: 'up' | 'down') => moveSection(classId, section.id, direction),
     onSuccess: refresh,
   })
   const deleteMutation = useMutation({
+    meta: { success: 'Section deleted' },
     mutationFn: () => deleteSection(classId, section.id),
     onSuccess: async () => {
       setDeleting(false)
@@ -314,6 +316,7 @@ function SectionDialog({
     defaultValues: { name: section?.name ?? '' },
   })
   const mutation = useMutation({
+    meta: { success: section ? 'Section updated' : 'Section added' },
     mutationFn: (values: SectionValues) => {
       const name = values.name.trim()
       if (section) return updateSection(classId, section.id, name)

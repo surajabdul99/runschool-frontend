@@ -32,6 +32,7 @@ export function ResetPasswordPage() {
     defaultValues: { password: '', confirmPassword: '' },
   })
   const mutation = useMutation({
+    meta: { success: 'Password updated' },
     mutationFn: resetPassword,
   })
 

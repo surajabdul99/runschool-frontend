@@ -30,6 +30,7 @@ export function ImportStudentsDialog({
     onSuccess: (result) => setPreview(result),
   })
   const importMutation = useMutation({
+    meta: { success: 'Students imported' },
     mutationFn: () => importStudents(csv),
     onSuccess: async () => {
       onOpenChange(false)

@@ -100,6 +100,7 @@ export function PromotionsPage() {
     enabled: Boolean(token && activeFrom && activeClass && activeTo && canManage),
   })
   const promoteMutation = useMutation({
+    meta: { success: 'Students promoted' },
     mutationFn: () =>
       promoteStudents({
         from_year_id: activeFrom,

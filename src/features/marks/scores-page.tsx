@@ -180,6 +180,7 @@ function ScoreEditor({ sheet, termId, subjectId }: { sheet: ScoreSheet; termId: 
     return next
   })
   const saveMutation = useMutation({
+    meta: { success: 'Scores saved' },
     mutationFn: () => {
       const entries = Object.entries(draft).flatMap(([key, value]) => {
         if (value.trim() === '') return []

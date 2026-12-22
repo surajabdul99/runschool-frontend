@@ -82,6 +82,7 @@ export function ReportCardSetupPage() {
     enabled: Boolean(token && year?.id && canManage),
   })
   const saveMutation = useMutation({
+    meta: { success: 'Report card saved' },
     mutationFn: saveReportCardTemplate,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['school', 'report-template'] })

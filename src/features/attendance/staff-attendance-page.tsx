@@ -192,6 +192,7 @@ function StaffRollEditor({
     ),
   )
   const saveMutation = useMutation({
+    meta: { success: 'Staff attendance saved' },
     mutationFn: saveStaffAttendanceRoll,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['school', 'attendance', 'staff'] })

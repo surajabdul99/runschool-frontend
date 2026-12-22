@@ -61,6 +61,7 @@ export function UnenrollDialog({
     retry: false,
   })
   const mutation = useMutation({
+    meta: { success: 'Student unenrolled' },
     mutationFn: (values: Values) =>
       unenrollStudent(studentId, {
         reason: values.reason === OTHER_REASON ? values.otherReason.trim() : values.reason,

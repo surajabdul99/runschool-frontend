@@ -273,3 +273,29 @@
     transition: none;
   }
 }
+
+.Toastify__toast {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  box-shadow: 0 10px 30px oklch(0.27 0.03 155 / 0.08);
+}
+
+.Toastify__toast--success {
+  border-color: oklch(0.42 0.08 158 / 0.35);
+}
+
+.Toastify__toast--error {
+  border-color: oklch(0.55 0.18 28 / 0.35);
+}
+
+.Toastify__progress-bar--success {
+  background: var(--primary);
+}
+
+.Toastify__progress-bar--error {
+  background: var(--destructive);
+}
