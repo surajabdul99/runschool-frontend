@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import {
   CalendarCheck,
   ClipboardList,
+  EyeOff,
   GraduationCap,
+  LayoutGrid,
   UserRound,
   Users,
   Wallet,
@@ -14,6 +16,15 @@ import { Link } from 'react-router'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Table,
   TableBody,
@@ -29,18 +40,39 @@ import { canOpenPage } from '@/lib/pages'
 import { resolveSchoolSlug, schoolPath } from '@/lib/tenant'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
+import {
+  dashboardChartKey,
+  dashboardChartLabels,
+  emptyHiddenCharts,
+  useDashboardChartStore,
+  type DashboardChartId,
+} from '@/stores/dashboard-chart-store'
 
 import {
   AttendanceTrendChart,
+  CompareBars,
+  CompositionBar,
   DonutChart,
   FeeClassChart,
+  GaugeChart,
   HorizontalBars,
+  ProgressMeter,
+  RateRows,
+  ScoreColumns,
+  StatusTiles,
 } from './dashboard-charts'
 
 export function DashboardPage() {
   const user = useAuthStore((state) => state.user)
   const token = useAuthStore((state) => state.token)
   const schoolSlug = resolveSchoolSlug()
+  const chartKey = schoolSlug && user ? dashboardChartKey(schoolSlug, user.id) : ''
+  const hiddenCharts = useDashboardChartStore((state) =>
+    chartKey ? (state.hiddenByKey[chartKey] ?? emptyHiddenCharts) : emptyHiddenCharts,
+  )
+  const hideChart = useDashboardChartStore((state) => state.hideChart)
+  const showChart = useDashboardChartStore((state) => state.showChart)
+  const showAllCharts = useDashboardChartStore((state) => state.showAll)
   const canManageAcademics = canOpenPage(user, 'academics')
   const dashboardQuery = useQuery({
     queryKey: ['school', 'dashboard', schoolSlug],
@@ -127,6 +159,46 @@ export function DashboardPage() {
 
       {dashboard ? (
         <>
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline">
+                  <LayoutGrid className="size-4" />
+                  Charts
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>Visible charts</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {availableCharts(dashboard).map((chartId) => (
+                  <DropdownMenuCheckboxItem
+                    key={chartId}
+                    checked={!hiddenCharts.includes(chartId)}
+                    onCheckedChange={(checked) => {
+                      if (!chartKey) return
+                      if (checked) showChart(chartKey, chartId)
+                      else hideChart(chartKey, chartId)
+                    }}
+                  >
+                    {dashboardChartLabels[chartId]}
+                  </DropdownMenuCheckboxItem>
+                ))}
+                {hiddenCharts.length > 0 ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        if (chartKey) showAllCharts(chartKey)
+                      }}
+                    >
+                      Show all charts
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {dashboard.students ? (
               <KpiCard
@@ -180,8 +252,12 @@ export function DashboardPage() {
           </div>
 
           <div className="grid gap-4 xl:grid-cols-3">
-            {dashboard.students ? (
-              <ChartCard title="Students by class" description="Current academic year placement">
+            {chartVisible(hiddenCharts, 'students_by_class') && dashboard.students ? (
+              <ChartCard
+                title="Students by class"
+                description="Current academic year placement"
+                onHide={() => chartKey && hideChart(chartKey, 'students_by_class')}
+              >
                 <HorizontalBars
                   data={dashboard.students.classes.map((item) => ({
                     name: item.name,
@@ -191,8 +267,12 @@ export function DashboardPage() {
                 />
               </ChartCard>
             ) : null}
-            {dashboard.attendance ? (
-              <ChartCard title="Attendance today" description="Present, absent, and not marked">
+            {chartVisible(hiddenCharts, 'attendance_today') && dashboard.attendance ? (
+              <ChartCard
+                title="Attendance today"
+                description="Present, absent, and not marked"
+                onHide={() => chartKey && hideChart(chartKey, 'attendance_today')}
+              >
                 <DonutChart
                   data={[
                     { name: 'Present', value: dashboard.attendance.present, color: 'oklch(0.42 0.08 158)' },
@@ -211,16 +291,19 @@ export function DashboardPage() {
                 />
               </ChartCard>
             ) : null}
-            {dashboard.fees ? (
-              <ChartCard title="Fee collection" description="Cash collected against remaining balance">
-                <DonutChart
-                  data={[
-                    { name: 'Collected', value: dashboard.fees.collected, color: 'oklch(0.42 0.08 158)' },
-                    { name: 'Discounted', value: dashboard.fees.discounted, color: 'oklch(0.55 0.08 220)' },
-                    { name: 'Still to pay', value: dashboard.fees.still_to_pay, color: 'oklch(0.72 0.12 85)' },
-                  ]}
-                  centerValue={collectionRate(dashboard.fees.collected, dashboard.fees.billed)}
-                  centerLabel="collected"
+            {chartVisible(hiddenCharts, 'fee_collection') && dashboard.fees ? (
+              <ChartCard
+                title="Fee collection"
+                description="Cash collected against remaining balance"
+                onHide={() => chartKey && hideChart(chartKey, 'fee_collection')}
+              >
+                <GaugeChart
+                  value={
+                    dashboard.fees.billed > 0
+                      ? Math.round((dashboard.fees.collected / dashboard.fees.billed) * 100)
+                      : 0
+                  }
+                  label="collected"
                 />
                 <Legend
                   items={[
@@ -231,11 +314,109 @@ export function DashboardPage() {
                 />
               </ChartCard>
             ) : null}
+            {chartVisible(hiddenCharts, 'staff_attendance_today') && dashboard.staff_attendance ? (
+              <ChartCard
+                title="Staff attendance today"
+                description="Present, absent, and not marked"
+                onHide={() => chartKey && hideChart(chartKey, 'staff_attendance_today')}
+              >
+                <StatusTiles
+                  items={[
+                    { label: 'Present', value: dashboard.staff_attendance.present, tone: 'green' },
+                    { label: 'Absent', value: dashboard.staff_attendance.absent, tone: 'clay' },
+                    { label: 'Not marked', value: dashboard.staff_attendance.unmarked, tone: 'gold' },
+                  ]}
+                />
+                <p className="mt-3 text-sm text-muted-foreground">
+                  {attendanceRate(
+                    dashboard.staff_attendance.present,
+                    dashboard.staff_attendance.total,
+                  )}{' '}
+                  of {dashboard.staff_attendance.total} staff marked present
+                </p>
+              </ChartCard>
+            ) : null}
+            {chartVisible(hiddenCharts, 'report_progress') && dashboard.reports ? (
+              <ChartCard
+                title="Report progress"
+                description="Current term report cards"
+                onHide={() => chartKey && hideChart(chartKey, 'report_progress')}
+              >
+                <CompositionBar
+                  data={[
+                    {
+                      name: 'Complete',
+                      value: dashboard.reports.complete,
+                      color: 'oklch(0.42 0.08 158)',
+                      display: String(dashboard.reports.complete),
+                    },
+                    {
+                      name: 'In progress',
+                      value: dashboard.reports.in_progress,
+                      color: 'oklch(0.55 0.08 220)',
+                      display: String(dashboard.reports.in_progress),
+                    },
+                    {
+                      name: 'No records',
+                      value: dashboard.reports.no_records,
+                      color: 'oklch(0.72 0.12 85)',
+                      display: String(dashboard.reports.no_records),
+                    },
+                  ]}
+                />
+              </ChartCard>
+            ) : null}
+            {chartVisible(hiddenCharts, 'promotions') && dashboard.promotions ? (
+              <ChartCard
+                title="Promotions"
+                description={
+                  dashboard.promotions.to_year_name
+                    ? `Moved into ${dashboard.promotions.to_year_name}`
+                    : 'Next academic year is not set'
+                }
+                onHide={() => chartKey && hideChart(chartKey, 'promotions')}
+              >
+                <ProgressMeter
+                  done={dashboard.promotions.promoted}
+                  remaining={dashboard.promotions.pending}
+                  doneLabel="Promoted"
+                  remainingLabel="Pending"
+                />
+              </ChartCard>
+            ) : null}
+            {chartVisible(hiddenCharts, 'payments_by_method') && dashboard.payment_methods ? (
+              <ChartCard
+                title="Payments by method"
+                description="Cash and bank collections this year"
+                onHide={() => chartKey && hideChart(chartKey, 'payments_by_method')}
+              >
+                <CompareBars
+                  items={[
+                    {
+                      name: 'Cash',
+                      value: dashboard.payment_methods.cash,
+                      display: formatCedis(dashboard.payment_methods.cash),
+                      color: 'oklch(0.42 0.08 158)',
+                    },
+                    {
+                      name: 'Bank',
+                      value: dashboard.payment_methods.bank,
+                      display: formatCedis(dashboard.payment_methods.bank),
+                      color: 'oklch(0.55 0.08 220)',
+                    },
+                  ]}
+                />
+              </ChartCard>
+            ) : null}
           </div>
 
-          <div className={cn('grid gap-4', dashboard.fees && dashboard.attendance ? 'xl:grid-cols-2' : '')}>
-            {dashboard.attendance ? (
-              <ChartCard title="Attendance this week" description="Daily roll for the last seven days">
+          <div className="grid gap-4 xl:grid-cols-2">
+            {chartVisible(hiddenCharts, 'attendance_week') && dashboard.attendance ? (
+              <ChartCard
+                title="Attendance this week"
+                description="Daily roll for the last seven days"
+                onHide={() => chartKey && hideChart(chartKey, 'attendance_week')}
+              >
                 <AttendanceTrendChart
                   data={dashboard.attendance.trend.map((item) => ({
                     label: shortDay(item.day),
@@ -246,8 +427,12 @@ export function DashboardPage() {
                 />
               </ChartCard>
             ) : null}
-            {dashboard.fees ? (
-              <ChartCard title="Fees by class" description="Collected and still to pay, in cedis">
+            {chartVisible(hiddenCharts, 'fees_by_class') && dashboard.fees ? (
+              <ChartCard
+                title="Fees by class"
+                description="Collected and still to pay, in cedis"
+                onHide={() => chartKey && hideChart(chartKey, 'fees_by_class')}
+              >
                 {dashboard.fees.classes.some((item) => item.collected > 0 || item.outstanding > 0) ? (
                   <FeeClassChart
                     data={dashboard.fees.classes
@@ -260,6 +445,42 @@ export function DashboardPage() {
                   />
                 ) : (
                   <p className="text-sm text-muted-foreground">No class fee balances yet.</p>
+                )}
+              </ChartCard>
+            ) : null}
+            {chartVisible(hiddenCharts, 'attendance_by_class') && dashboard.attendance ? (
+              <ChartCard
+                title="Attendance by class"
+                description="Share of today’s class roll marked present"
+                onHide={() => chartKey && hideChart(chartKey, 'attendance_by_class')}
+              >
+                <RateRows
+                  data={dashboard.attendance.classes
+                    .filter((item) => item.total > 0)
+                    .map((item) => ({
+                      name: item.name,
+                      value: Math.round((item.present / item.total) * 100),
+                    }))}
+                />
+              </ChartCard>
+            ) : null}
+            {chartVisible(hiddenCharts, 'average_score_by_class') && dashboard.reports ? (
+              <ChartCard
+                title="Average score by class"
+                description="Mean of complete report averages this term"
+                onHide={() => chartKey && hideChart(chartKey, 'average_score_by_class')}
+              >
+                {dashboard.reports.classes.some((item) => item.average !== null) ? (
+                  <ScoreColumns
+                    data={dashboard.reports.classes
+                      .filter((item) => item.average !== null)
+                      .map((item) => ({
+                        name: item.name,
+                        value: item.average ?? 0,
+                      }))}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">No complete class averages yet.</p>
                 )}
               </ChartCard>
             ) : null}
@@ -412,21 +633,49 @@ function KpiCard({
 function ChartCard({
   title,
   description,
+  onHide,
   children,
 }: {
   title: string
   description: string
+  onHide: () => void
   children: ReactNode
 }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <CardTitle>{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+          <Button type="button" variant="ghost" size="sm" onClick={onHide}>
+            <EyeOff className="size-4" />
+            Hide
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
   )
+}
+
+function chartVisible(hidden: DashboardChartId[], chartId: DashboardChartId) {
+  return !hidden.includes(chartId)
+}
+
+function availableCharts(dashboard: SchoolDashboard): DashboardChartId[] {
+  const charts: DashboardChartId[] = []
+  if (dashboard.students) charts.push('students_by_class')
+  if (dashboard.attendance) {
+    charts.push('attendance_today', 'attendance_week', 'attendance_by_class')
+  }
+  if (dashboard.fees) charts.push('fee_collection', 'fees_by_class')
+  if (dashboard.staff_attendance) charts.push('staff_attendance_today')
+  if (dashboard.reports) charts.push('report_progress', 'average_score_by_class')
+  if (dashboard.promotions) charts.push('promotions')
+  if (dashboard.payment_methods) charts.push('payments_by_method')
+  return charts
 }
 
 function Legend({

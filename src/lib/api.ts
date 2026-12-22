@@ -1590,6 +1590,34 @@ export interface DashboardFees {
   recent: DashboardPayment[]
 }
 
+export interface DashboardPaymentMethods {
+  cash: number
+  bank: number
+}
+
+export interface DashboardReportClass {
+  class_id: string
+  name: string
+  average: number | null
+  complete: number
+  in_progress: number
+  no_records: number
+}
+
+export interface DashboardReports {
+  complete: number
+  in_progress: number
+  no_records: number
+  classes: DashboardReportClass[]
+}
+
+export interface DashboardPromotions {
+  pending: number
+  promoted: number
+  needs_next_year: boolean
+  to_year_name: string | null
+}
+
 export interface SchoolDashboard {
   school_name: string
   year_name: string | null
@@ -1599,6 +1627,9 @@ export interface SchoolDashboard {
   attendance: DashboardAttendance | null
   staff_attendance: AttendanceDaySummary | null
   fees: DashboardFees | null
+  payment_methods: DashboardPaymentMethods | null
+  reports: DashboardReports | null
+  promotions: DashboardPromotions | null
   scheme_weight_total: number | null
 }
 
